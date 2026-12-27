@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  /* 暖黑琴房风（默认暗色主题） */
+  --bg-canvas: #121110;
+  --bg-surface: #1b1917;
+  --bg-elevated: #25221e;
+  --bg-inset: #151311;
+  --bg-header: rgba(24, 22, 20, 0.94);
+
+  --border-subtle: #332e29;
+  --border-strong: #4a423a;
+
+  --text-primary: #f4efe6;
+  --text-secondary: #cbc3b6;
+  --text-muted: #9c9386;
+
+  /* 琥珀黄铜品牌强调色 */
+  --accent-primary: #d97736;
+  --accent-hover: #e58646;
+  --accent-soft: rgba(217, 119, 54, 0.16);
+  --accent-border: rgba(217, 119, 54, 0.45);
+  --accent-text: #f3a46c;
+
+  /* 语义状态色（双主题可读） */
+  --tone-emerald-bg: rgba(16, 185, 129, 0.15);
+  --tone-emerald-border: rgba(16, 185, 129, 0.42);
+  --tone-emerald-text: #6ee7b7;
+
+  --tone-cyan-bg: rgba(6, 182, 212, 0.14);
+  --tone-cyan-border: rgba(6, 182, 212, 0.42);
+  --tone-cyan-text: #67e8f9;
+
+  --tone-amber-bg: rgba(245, 158, 11, 0.14);
+  --tone-amber-border: rgba(245, 158, 11, 0.42);
+  --tone-amber-text: #fcd34d;
+
+  --tone-rose-bg: rgba(244, 63, 94, 0.15);
+  --tone-rose-border: rgba(244, 63, 94, 0.42);
+  --tone-rose-text: #fda4af;
+
+  /* 语义化音程色标（高饱和度严格收敛于指板） */
+  --note-root: #e56b26;
+  --note-third: #0891b2;
+  --note-fifth: #059669;
+  --note-seventh: #7c3aed;
+  --note-extension: #57534e;
+  --note-char-ring: #facc15;
+
+  /* 指板框架与木纹 */
+  --fret-frame-bg: #161412;
+  --fret-open-zone: #171412;
+  --fret-nut: #ede7dc;
+  --wood-rosewood-top: #2f2019;
+  --wood-rosewood-bottom: #1c120e;
+  --wood-maple-top: #c9a570;
+  --wood-maple-bottom: #9f7946;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* 护眼乐谱纸白风（浅色主题） */
+  --bg-canvas: #f5f2eb;
+  --bg-surface: #fffdf9;
+  --bg-elevated: #ede8de;
+  --bg-inset: #f2ede3;
+  --bg-header: rgba(255, 253, 249, 0.94);
+
+  --border-subtle: #ddd5c7;
+  --border-strong: #c2b7a5;
+
+  --text-primary: #1d1a16;
+  --text-secondary: #524b42;
+  --text-muted: #756c61;
+
+  --accent-primary: #c25e1a;
+  --accent-hover: #a94f13;
+  --accent-soft: rgba(194, 94, 26, 0.12);
+  --accent-border: rgba(194, 94, 26, 0.42);
+  --accent-text: #9e470e;
+
+  --tone-emerald-bg: rgba(5, 150, 105, 0.11);
+  --tone-emerald-border: rgba(5, 150, 105, 0.38);
+  --tone-emerald-text: #047857;
+
+  --tone-cyan-bg: rgba(14, 116, 144, 0.1);
+  --tone-cyan-border: rgba(14, 116, 144, 0.38);
+  --tone-cyan-text: #0e7490;
+
+  --tone-amber-bg: rgba(180, 83, 9, 0.1);
+  --tone-amber-border: rgba(180, 83, 9, 0.36);
+  --tone-amber-text: #92400e;
+
+  --tone-rose-bg: rgba(190, 18, 60, 0.1);
+  --tone-rose-border: rgba(190, 18, 60, 0.36);
+  --tone-rose-text: #be123c;
+
+  --fret-frame-bg: #fffdf9;
+  --fret-open-zone: #24201c;
+  --fret-nut: #f5f0e6;
+}
+
+html {
+  font-size: 16px;
+}
+
+html[data-font-scale="large"] {
+  font-size: 18.5px;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  line-height: 1.6;
+  font-family:
+    'Segoe UI Variable',
+    'HarmonyOS Sans SC',
+    'PingFang SC',
+    'Microsoft YaHei UI',
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+
+.font-mono {
+  font-family:
+    'JetBrains Mono',
+    'Cascadia Mono',
+    'SF Mono',
+    Consolas,
+    monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+/* 双主题安全的档位徽章 */
+.tier-badge-beginner {
+  background-color: var(--tone-emerald-bg);
+  color: var(--tone-emerald-text);
+  border: 1px solid var(--tone-emerald-border);
+}
+
+.tier-badge-intermediate {
+  background-color: var(--tone-cyan-bg);
+  color: var(--tone-cyan-text);
+  border: 1px solid var(--tone-cyan-border);
+}
+
+.tier-badge-advanced {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+
+/* 自适应滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-inset);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-shake {
+  animation: shake 0.32s ease-in-out;
+}

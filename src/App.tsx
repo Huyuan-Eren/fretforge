@@ -1,0 +1,644 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Compass,
+  Target,
+  BarChart3,
+  FlipHorizontal2,
+  SlidersHorizontal,
+  Sun,
+  Moon,
+  Type,
+} from 'lucide-react';
+import { AudioControlDock } from './components/audio/AudioControlDock';
+import { OnboardingModal } from './components/onboarding/OnboardingModal';
+import { ExploreView } from './views/ExploreView';
+import { PracticeView } from './views/PracticeView';
+import { AnalyticsView } from './views/AnalyticsView';
+import { setAudioOutputDevice } from './core/audio/audioContext';
+import {
+  EMPTY_AUDIO_DEVICE_SNAPSHOT,
+  decideDeviceChangePlan,
+  diffAudioDeviceSnapshots,
+  enumerateAudioDevices,
+  queryMicPermissionState,
+  subscribeAudioDeviceChanges,
+  type AudioDeviceSnapshot,
+  type AudioNoticePayload,
+} from './core/audio/audioDevices';
+import { MicPitchMonitor } from './core/audio/micInput';
+import type { StabilizedNoteEvent } from './core/audio/yinPitch';
+import { PROFICIENCY_LEVELS } from './core/music/proficiency';
+import { useAppStore, type AppTab } from './store/useAppStore';
+
+export function App() {
+  const hydrated = useAppStore((s) => s.hydrated);
+  const activeTab = useAppStore((s) => s.activeTab);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const settings = useAppStore((s) => s.settings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const setProficiencyLevel = useAppStore((s) => s.setProficiencyLevel);
+  const getAllTunings = useAppStore((s) => s.getAllTunings);
+  const hydrate = useAppStore((s) => s.hydrate);
+  const liveMic = useAppStore((s) => s.liveMic);
+  const setLiveMic = useAppStore((s) => s.setLiveMic);
+
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const prefsRef = useRef<HTMLDivElement | null>(null);
+  const [audioSnapshot, setAudioSnapshot] = useState<AudioDeviceSnapshot>(
+    EMPTY_AUDIO_DEVICE_SNAPSHOT,
+  );
+  const deviceSnapshotRef = useRef<AudioDeviceSnapshot>(EMPTY_AUDIO_DEVICE_SNAPSHOT);
+  const hasUserGestureRef = useRef(false);
+  const noticeSeqRef = useRef(0);
+
+  const micMonitorRef = useRef<MicPitchMonitor | null>(null);
+  const micListenerRef = useRef<((ev: StabilizedNoteEvent) => void) | null>(null);
+
+  if (!micMonitorRef.current) {
+    micMonitorRef.current = new MicPitchMonitor();
+  }
+
+  const pushAudioNotice = useCallback(
+    (payload: AudioNoticePayload | null) => {
+      if (!payload) {
+        setLiveMic({ notice: null });
+        return;
+      }
+      noticeSeqRef.current += 1;
+      setLiveMic({ notice: { id: noticeSeqRef.current, ...payload } });
+    },
+    [setLiveMic],
+  );
+
+  const refreshAudioSnapshot = useCallback(async (): Promise<AudioDeviceSnapshot> => {
+    const snap = await enumerateAudioDevices();
+    deviceSnapshotRef.current = snap;
+    setAudioSnapshot(snap);
+    return snap;
+  }, []);
+
+  useEffect(() => {
+    void hydrate();
+    const markGesture = () => {
+      hasUserGestureRef.current = true;
+    };
+    window.addEventListener('pointerdown', markGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', markGesture, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', markGesture, { capture: true });
+      window.removeEventListener('keydown', markGesture, { capture: true });
+      micMonitorRef.current?.stop();
+    };
+  }, [hydrate]);
+
+  // 同步双主题与字号倍率到根节点
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.colorTheme;
+    document.documentElement.dataset.fontScale = settings.fontScale;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', settings.colorTheme === 'light' ? '#F5F2EB' : '#121110');
+    }
+  }, [settings.colorTheme, settings.fontScale]);
+
+  // 点击外部或按 Esc 关闭偏好弹出层
+  useEffect(() => {
+    if (!prefsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (prefsRef.current && !prefsRef.current.contains(e.target as Node)) {
+        setPrefsOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPrefsOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [prefsOpen]);
+
+  const registerMicListener = useCallback((cb: ((ev: StabilizedNoteEvent) => void) | null) => {
+    micListenerRef.current = cb;
+  }, []);
+
+  const startMicRef = useRef<
+    (
+      overrideDeviceId?: string,
+      opts?: { silentOnSuspend?: boolean },
+    ) => Promise<{ ok: boolean; suspended: boolean; fellBackToDefault: boolean; activeLabel: string }>
+  >(async () => ({ ok: false, suspended: false, fellBackToDefault: false, activeLabel: '' }));
+
+  const handleTrackEnded = useCallback(async () => {
+    const snap = await refreshAudioSnapshot();
+    setLiveMic({ selectedDeviceId: '' });
+    if (snap.rawInputCount > 0) {
+      await startMicRef.current('');
+      pushAudioNotice({
+        tone: 'warning',
+        message: '耳机/外接麦已断开，收音已自动回落至系统默认麦克风',
+      });
+    } else {
+      setLiveMic({ active: false, activeDeviceLabel: '', lastFrame: null });
+      pushAudioNotice({
+        tone: 'warning',
+        message: '当前麦克风已断开且无可用输入，收音已暂停',
+      });
+    }
+  }, [pushAudioNotice, refreshAudioSnapshot, setLiveMic]);
+
+  const startMic = useCallback(
+    async (
+      overrideDeviceId?: string,
+      opts?: { silentOnSuspend?: boolean },
+    ): Promise<{ ok: boolean; suspended: boolean; fellBackToDefault: boolean; activeLabel: string }> => {
+      const monitor = micMonitorRef.current;
+      if (!monitor) {
+        return { ok: false, suspended: false, fellBackToDefault: false, activeLabel: '' };
+      }
+      setLiveMic({ error: null });
+      const targetDeviceId =
+        overrideDeviceId !== undefined
+          ? overrideDeviceId
+          : useAppStore.getState().liveMic.selectedDeviceId;
+
+      const res = await monitor.start(targetDeviceId || undefined, {
+        onFrame: (result) => {
+          setLiveMic({ lastFrame: result });
+        },
+        onStableNote: (event) => {
+          micListenerRef.current?.(event);
+        },
+        onError: (msg) => {
+          setLiveMic({ active: false, activeDeviceLabel: '', error: msg, lastFrame: null });
+        },
+        onTrackEnded: () => {
+          void handleTrackEnded();
+        },
+      });
+
+      if (res.suspended) {
+        setLiveMic({ active: false, activeDeviceLabel: '', lastFrame: null });
+        if (opts?.silentOnSuspend) {
+          pushAudioNotice({
+            tone: 'info',
+            message: '检测到新收音设备，点击一键开启持琴收音',
+            actionLabel: '一键开启收音',
+            actionDeviceId: targetDeviceId || undefined,
+          });
+        } else {
+          setLiveMic({ error: '音频上下文未解锁，请点击页面后再启动收音。' });
+        }
+        return {
+          ok: false,
+          suspended: true,
+          fellBackToDefault: res.fellBackToDefault,
+          activeLabel: '',
+        };
+      }
+
+      if (res.ok) {
+        setLiveMic({
+          active: true,
+          activeDeviceLabel: res.activeLabel,
+          error: null,
+          ...(res.fellBackToDefault ? { selectedDeviceId: '' } : {}),
+        });
+        if (res.fellBackToDefault) {
+          pushAudioNotice({
+            tone: 'warning',
+            message: '指定麦克风暂不可用，已自动回落至系统默认麦克风',
+          });
+        }
+        await refreshAudioSnapshot();
+      } else {
+        setLiveMic({ active: false, activeDeviceLabel: '' });
+      }
+
+      return {
+        ok: res.ok,
+        suspended: false,
+        fellBackToDefault: res.fellBackToDefault,
+        activeLabel: res.activeLabel,
+      };
+    },
+    [handleTrackEnded, pushAudioNotice, refreshAudioSnapshot, setLiveMic],
+  );
+
+  startMicRef.current = startMic;
+
+  useEffect(() => {
+    let active = true;
+    void refreshAudioSnapshot();
+
+    const unsubscribe = subscribeAudioDeviceChanges(() => {
+      if (!active) return;
+      void (async () => {
+        const prevSnap = deviceSnapshotRef.current;
+        const nextSnap = await refreshAudioSnapshot();
+        if (!active) return;
+
+        const diff = diffAudioDeviceSnapshots(prevSnap, nextSnap);
+        if (diff.isPermissionUnlock) return;
+
+        const store = useAppStore.getState();
+        const micPermission = await queryMicPermissionState();
+        if (!active) return;
+
+        const plan = decideDeviceChangePlan(diff, {
+          micActive: store.liveMic.active || Boolean(micMonitorRef.current?.isActive()),
+          selectedInputId: store.liveMic.selectedDeviceId,
+          selectedOutputId: store.settings.preferredOutputDeviceId,
+          autoSwitchNewMic: store.settings.autoSwitchNewMic,
+          autoStartMicOnPlug: store.settings.autoStartMicOnPlug,
+          lockMicDevice: store.settings.lockMicDevice,
+          micPermission,
+          hasUserGesture: hasUserGestureRef.current,
+          nextSnapshot: nextSnap,
+        });
+
+        if (plan.outputChanged) {
+          await setAudioOutputDevice(plan.nextOutputId);
+          store.updateSettings({ preferredOutputDeviceId: plan.nextOutputId });
+        }
+
+        if (plan.nextInputId !== store.liveMic.selectedDeviceId) {
+          store.setLiveMic({ selectedDeviceId: plan.nextInputId });
+        }
+
+        if (plan.inputAction === 'restart' || plan.inputAction === 'start') {
+          const res = await startMicRef.current(plan.nextInputId, {
+            silentOnSuspend: plan.inputAction === 'start',
+          });
+          if (plan.notice && !res.suspended && !res.fellBackToDefault && res.ok) {
+            pushAudioNotice(plan.notice);
+          }
+        } else if (plan.inputAction === 'stop') {
+          micMonitorRef.current?.stop();
+          store.setLiveMic({ active: false, activeDeviceLabel: '', lastFrame: null });
+          if (plan.notice) pushAudioNotice(plan.notice);
+        } else if (plan.notice) {
+          pushAudioNotice(plan.notice);
+        }
+      })();
+    }, 300);
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [pushAudioNotice, refreshAudioSnapshot]);
+
+  const ensureMicStarted = useCallback(async () => {
+    hasUserGestureRef.current = true;
+    if (micMonitorRef.current?.isActive()) return;
+    await startMic();
+  }, [startMic]);
+
+  const toggleMic = useCallback(async () => {
+    hasUserGestureRef.current = true;
+    const monitor = micMonitorRef.current;
+    if (!monitor) return;
+    if (liveMic.active) {
+      monitor.stop();
+      setLiveMic({ active: false, activeDeviceLabel: '', lastFrame: null, error: null });
+    } else {
+      await startMic();
+    }
+  }, [liveMic.active, setLiveMic, startMic]);
+
+  const handleSelectInputDevice = useCallback(
+    async (deviceId: string) => {
+      hasUserGestureRef.current = true;
+      setLiveMic({ selectedDeviceId: deviceId, error: null });
+      const isRunning = useAppStore.getState().liveMic.active || Boolean(micMonitorRef.current?.isActive());
+      if (isRunning) {
+        const res = await startMic(deviceId);
+        if (res.ok && !res.fellBackToDefault) {
+          pushAudioNotice({
+            tone: 'success',
+            message: `已切换收音设备：${res.activeLabel}`,
+          });
+        }
+      }
+    },
+    [pushAudioNotice, setLiveMic, startMic],
+  );
+
+  const handleSelectOutputDevice = useCallback(
+    async (sinkId: string) => {
+      hasUserGestureRef.current = true;
+      const res = await setAudioOutputDevice(sinkId);
+      if (res.fellBackToDefault) {
+        updateSettings({ preferredOutputDeviceId: '' });
+        pushAudioNotice({
+          tone: 'warning',
+          message: '所选播放输出设备已断开，已回落至系统默认外放',
+        });
+        return;
+      }
+      if (!res.ok) {
+        pushAudioNotice({
+          tone: 'warning',
+          message: res.error || '切换播放输出设备失败',
+        });
+        return;
+      }
+      updateSettings({ preferredOutputDeviceId: sinkId });
+      const matched = deviceSnapshotRef.current.outputs.find((o) => o.deviceId === sinkId);
+      const label = sinkId === ''
+        ? deviceSnapshotRef.current.defaultOutputLabel || '系统默认外放'
+        : matched?.label || '已选输出设备';
+      pushAudioNotice({
+        tone: 'success',
+        message: `播放输出已切换至：${label}`,
+      });
+    },
+    [pushAudioNotice, updateSettings],
+  );
+
+  const handlePromptStartMic = useCallback(
+    async (deviceId?: string) => {
+      hasUserGestureRef.current = true;
+      pushAudioNotice(null);
+      if (deviceId !== undefined) {
+        setLiveMic({ selectedDeviceId: deviceId });
+      }
+      await startMic(deviceId);
+    },
+    [pushAudioNotice, setLiveMic, startMic],
+  );
+
+  const allTunings = getAllTunings();
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* 顶栏：精简 4 块结构 */}
+      <header
+        className="sticky top-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-md"
+        style={{ backgroundColor: 'var(--bg-header)' }}
+      >
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          {/* 1. 品牌 */}
+          <div className="flex shrink-0 items-center gap-2.5">
+            <img src="/icon.svg" alt="FretForge" className="h-8 w-8 rounded-lg shadow-sm" />
+            <div className="leading-tight">
+              <div className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+                FretForge
+              </div>
+              <div className="text-[13px] text-[var(--text-muted)]">吉他指板工坊</div>
+            </div>
+          </div>
+
+          {/* 2. 主导航 */}
+          <nav
+            className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+            aria-label="主导航"
+          >
+            {(
+              [
+                { id: 'explore', label: '探索指板', icon: Compass },
+                { id: 'practice', label: '训练工坊', icon: Target },
+                { id: 'analytics', label: '热力图与设置', icon: BarChart3 },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id as AppTab)}
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-bold transition sm:px-3.5 ${
+                  activeTab === id
+                    ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* 3. 三档能力快切 + 4. 偏好设置弹层 */}
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex items-center gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+              role="group"
+              aria-label="能力档位切换"
+            >
+              {PROFICIENCY_LEVELS.map((lvl) => (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  onClick={() => setProficiencyLevel(lvl.id, true)}
+                  className={`rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
+                    settings.proficiencyLevel === lvl.id
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {lvl.shortLabel}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative" ref={prefsRef}>
+              <button
+                type="button"
+                onClick={() => setPrefsOpen((v) => !v)}
+                aria-expanded={prefsOpen}
+                aria-label="打开偏好设置"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                  prefsOpen
+                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                <span>偏好</span>
+              </button>
+
+              {prefsOpen && (
+                <div className="absolute right-0 top-full z-40 mt-2 w-80 space-y-4 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-2xl">
+                  <div className="text-sm font-bold text-[var(--text-primary)]">显示与指板偏好</div>
+
+                  {/* 外观主题 */}
+                  <div className="space-y-1.5">
+                    <div className="text-[13px] font-semibold text-[var(--text-secondary)]">外观主题</div>
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ colorTheme: 'dark' })}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
+                          settings.colorTheme === 'dark'
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Moon className="h-4 w-4" /> 暖黑琴房
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ colorTheme: 'light' })}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
+                          settings.colorTheme === 'light'
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Sun className="h-4 w-4" /> 乐谱浅色
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 阅读字号 */}
+                  <div className="space-y-1.5">
+                    <div className="text-[13px] font-semibold text-[var(--text-secondary)]">阅读字号</div>
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ fontScale: 'standard' })}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
+                          settings.fontScale === 'standard'
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Type className="h-3.5 w-3.5" /> 标准
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ fontScale: 'large' })}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
+                          settings.fontScale === 'large'
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Type className="h-4 w-4" /> 持琴大字
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 调弦 */}
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="pref-tuning"
+                      className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+                    >
+                      调弦预设
+                    </label>
+                    <select
+                      id="pref-tuning"
+                      aria-label="选择调弦"
+                      value={settings.currentTuningId}
+                      onChange={(e) => updateSettings({ currentTuningId: e.target.value })}
+                      className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+                    >
+                      {allTunings.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* 品数与木纹 */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="pref-frets"
+                        className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+                      >
+                        显示品数
+                      </label>
+                      <select
+                        id="pref-frets"
+                        aria-label="选择品数"
+                        value={settings.fretCount}
+                        onChange={(e) =>
+                          updateSettings({ fretCount: Number(e.target.value) as 12 | 15 | 24 })
+                        }
+                        className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm tabular-nums text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+                      >
+                        <option value={12}>12 品</option>
+                        <option value={15}>15 品</option>
+                        <option value={24}>24 品</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[13px] font-semibold text-[var(--text-secondary)]">指板木纹</div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSettings({
+                            woodTheme: settings.woodTheme === 'rosewood' ? 'maple' : 'rosewood',
+                          })
+                        }
+                        className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                      >
+                        {settings.woodTheme === 'rosewood' ? '玫瑰木' : '枫木'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 左手镜像 */}
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ leftHanded: !settings.leftHanded })}
+                    aria-label="切换左手镜像"
+                    className={`flex h-10 w-full items-center justify-between rounded-xl border px-3 text-sm font-semibold transition ${
+                      settings.leftHanded
+                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <FlipHorizontal2 className="h-4 w-4" /> 持琴方向
+                    </span>
+                    <span>{settings.leftHanded ? '左手镜像' : '右手标准'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* 主工作区 */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
+        {activeTab === 'explore' && <ExploreView />}
+        {activeTab === 'practice' && (
+          <PracticeView
+            registerMicListener={registerMicListener}
+            ensureMicStarted={ensureMicStarted}
+          />
+        )}
+        {activeTab === 'analytics' && <AnalyticsView />}
+      </main>
+
+      {/* 底部琴房音频控制条 */}
+      <AudioControlDock
+        micMonitor={micMonitorRef.current}
+        audioSnapshot={audioSnapshot}
+        onMicToggle={toggleMic}
+        onSelectInputDevice={handleSelectInputDevice}
+        onSelectOutputDevice={handleSelectOutputDevice}
+        onPromptStartMic={handlePromptStartMic}
+        onDismissNotice={() => pushAudioNotice(null)}
+      />
+
+      {/* 首次访问轻量水平自选弹窗 */}
+      {hydrated && !settings.hasCompletedOnboarding && (
+        <OnboardingModal
+          onSelect={(lvl) => setProficiencyLevel(lvl, true)}
+          onDismiss={() => setProficiencyLevel('beginner', true)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

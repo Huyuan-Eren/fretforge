@@ -1,0 +1,345 @@
+import { Play, Square, Sparkles } from 'lucide-react';
+import { ConceptBadge } from './TheoryGuideCard';
+import { isTierUnlocked } from '../../core/music/proficiency';
+import type {
+  DiatonicChordMode,
+  DiatonicScaleContext,
+  HarmonicFunction,
+  ProficiencyLevel,
+  ProgressionPreset,
+} from '../../core/music/types';
+
+export interface DiatonicChordStripProps {
+  context: DiatonicScaleContext;
+  tier: ProficiencyLevel;
+  activeDegree: number | null;
+  chordMode: DiatonicChordMode;
+  presets: ProgressionPreset[];
+  selectedPresetId: string;
+  isPlayingProgression: boolean;
+  activeProgressionStep: number;
+  beatsPerChord: 2 | 4;
+  bpm: number;
+  onSelectDegree: (degreeIndex: number) => void;
+  onChangeChordMode: (mode: DiatonicChordMode) => void;
+  onSelectPreset: (id: string) => void;
+  onChangeBeatsPerChord: (beats: 2 | 4) => void;
+  onTogglePlayProgression: () => void;
+}
+
+const FUNC_STYLE: Record<HarmonicFunction, { bg: string; border: string; text: string }> = {
+  T: {
+    bg: 'var(--accent-soft)',
+    border: 'var(--accent-border)',
+    text: 'var(--accent-text)',
+  },
+  SD: {
+    bg: 'var(--tone-cyan-bg)',
+    border: 'var(--tone-cyan-border)',
+    text: 'var(--tone-cyan-text)',
+  },
+  D: {
+    bg: 'var(--tone-amber-bg)',
+    border: 'var(--tone-amber-border)',
+    text: 'var(--tone-amber-text)',
+  },
+};
+
+export function DiatonicChordStrip({
+  context,
+  tier,
+  activeDegree,
+  chordMode,
+  presets,
+  selectedPresetId,
+  isPlayingProgression,
+  activeProgressionStep,
+  beatsPerChord,
+  bpm,
+  onSelectDegree,
+  onChangeChordMode,
+  onSelectPreset,
+  onChangeBeatsPerChord,
+  onTogglePlayProgression,
+}: DiatonicChordStripProps) {
+  const unlockedPresets = presets.filter((p) => isTierUnlocked(p.minTier, tier));
+  const visiblePresets = unlockedPresets.length > 0 ? unlockedPresets : presets;
+  const activePreset =
+    visiblePresets.find((p) => p.id === selectedPresetId) ?? visiblePresets[0] ?? null;
+
+  return (
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
+      {/* 顶栏：标题、母调映射提示、三/七切换与进行轮播控制 */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-[15px] font-bold text-[var(--text-primary)]">调内顺阶和弦</h2>
+          <span
+            className="rounded-lg border px-2 py-0.5 font-mono text-[13px] font-semibold"
+            style={{
+              backgroundColor: 'var(--bg-inset)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            {context.keyRootSpec.label} {context.sourceScale.name}
+          </span>
+          <ConceptBadge conceptKey="diatonic" />
+          {context.isMappedFromParent && context.mappingNotice && (
+            <span
+              className="rounded-lg border px-2 py-0.5 text-[12px] font-semibold"
+              style={{
+                backgroundColor: 'var(--tone-amber-bg)',
+                borderColor: 'var(--tone-amber-border)',
+                color: 'var(--tone-amber-text)',
+              }}
+            >
+              {context.mappingNotice}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {tier !== 'beginner' && (
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
+              {(
+                [
+                  { id: 'triad', label: '三和弦' },
+                  { id: 'seventh', label: '七和弦' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onChangeChordMode(m.id)}
+                  className={`rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
+                    chordMode === m.id
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visiblePresets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
+              <select
+                aria-label="选择常用和弦进行"
+                value={activePreset?.id ?? ''}
+                onChange={(e) => onSelectPreset(e.target.value)}
+                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[13px] font-semibold text-[var(--text-primary)] outline-none"
+              >
+                {visiblePresets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.numeralHint})
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+                {([2, 4] as const).map((beats) => (
+                  <button
+                    key={beats}
+                    type="button"
+                    onClick={() => onChangeBeatsPerChord(beats)}
+                    className={`rounded-md px-2 py-0.5 text-[12px] font-bold tabular-nums transition ${
+                      beatsPerChord === beats
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {beats}拍
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={onTogglePlayProgression}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-bold tabular-nums transition"
+                style={
+                  isPlayingProgression
+                    ? {
+                        backgroundColor: 'var(--tone-rose-bg)',
+                        color: 'var(--tone-rose-text)',
+                        border: '1px solid var(--tone-rose-border)',
+                      }
+                    : {
+                        backgroundColor: 'var(--tone-emerald-bg)',
+                        color: 'var(--tone-emerald-text)',
+                        border: '1px solid var(--tone-emerald-border)',
+                      }
+                }
+              >
+                {isPlayingProgression ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <span>停止</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>轮播 ({bpm} BPM)</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 进行路径预览条 */}
+      {activePreset && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="font-semibold text-[var(--text-muted)]">进行路径：</span>
+          {activePreset.degrees.map((degIdx, stepIdx) => {
+            const entry = context.chords[degIdx];
+            if (!entry) return null;
+            const isCurrentStep = isPlayingProgression && stepIdx === activeProgressionStep;
+            return (
+              <span key={`${activePreset.id}-${stepIdx}`} className="inline-flex items-center gap-1.5">
+                {stepIdx > 0 && <span className="text-[var(--text-muted)]">→</span>}
+                <span
+                  className="rounded-md border px-2 py-0.5 font-mono font-bold transition"
+                  style={
+                    isCurrentStep
+                      ? {
+                          backgroundColor: 'var(--accent-primary)',
+                          borderColor: 'var(--accent-primary)',
+                          color: '#ffffff',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-inset)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  {tier === 'beginner' ? `${entry.degreeNumber}级 ` : `${entry.roman} `}
+                  {entry.chordLabel}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 7 格顺阶和弦卡片 */}
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        {context.chords.map((entry) => {
+          const isActive = activeDegree === entry.degreeIndex;
+          const funcStyle = FUNC_STYLE[entry.harmonicFunction];
+          const isBeginnerMuted = tier === 'beginner' && entry.isTensionRare && !isActive;
+
+          return (
+            <button
+              key={`${context.keyRootSpec.id}-${context.sourceScale.id}-${chordMode}-${entry.degreeIndex}`}
+              type="button"
+              onClick={() => onSelectDegree(entry.degreeIndex)}
+              aria-pressed={isActive}
+              className={`group flex flex-col justify-between rounded-xl border p-2.5 text-left transition ${
+                isActive
+                  ? 'ring-2 ring-[var(--accent-primary)]/40'
+                  : isBeginnerMuted
+                    ? 'opacity-70 hover:opacity-100'
+                    : 'hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]'
+              }`}
+              style={
+                isActive
+                  ? {
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent-primary)',
+                    }
+                  : {
+                      backgroundColor: 'var(--bg-inset)',
+                      borderColor: 'var(--border-subtle)',
+                    }
+              }
+            >
+              {/* 顶部行：级数/罗马数字 + 功能标签 */}
+              <div className="flex w-full items-center justify-between gap-1">
+                {tier === 'beginner' ? (
+                  <>
+                    <span className="text-[12px] font-bold text-[var(--text-secondary)]">
+                      {entry.degreeNumber}级
+                    </span>
+                    <span className="font-mono text-[12px] font-semibold text-[var(--text-muted)]">
+                      {entry.roman}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="font-mono text-[13px] font-bold"
+                      style={{ color: isActive ? 'var(--accent-text)' : 'var(--text-secondary)' }}
+                    >
+                      {entry.roman}
+                    </span>
+                    <span
+                      className="rounded border px-1.5 py-0.2 text-[11px] font-bold leading-4"
+                      style={{
+                        backgroundColor: funcStyle.bg,
+                        borderColor: funcStyle.border,
+                        color: funcStyle.text,
+                      }}
+                    >
+                      {entry.harmonicFunction}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* 中部：和弦名 */}
+              <div className="my-1.5 truncate font-mono text-[18px] font-extrabold tracking-tight text-[var(--text-primary)]">
+                {entry.chordLabel}
+              </div>
+
+              {/* 底部：按档位差异化 */}
+              {tier === 'beginner' ? (
+                <span
+                  className="inline-flex w-fit items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-tight"
+                  style={
+                    entry.isTensionRare
+                      ? {
+                          backgroundColor: 'var(--tone-amber-bg)',
+                          borderColor: 'var(--tone-amber-border)',
+                          color: 'var(--tone-amber-text)',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  {entry.beginnerTag}
+                </span>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <span className="truncate font-mono text-[12px] font-medium text-[var(--text-muted)]">
+                    {entry.chordNotes.join(' ')}
+                  </span>
+                  {tier === 'advanced' && entry.containsCharacteristicNote && (
+                    <span
+                      className="inline-flex w-fit items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold leading-tight"
+                      style={{
+                        backgroundColor: 'var(--tone-amber-bg)',
+                        borderColor: 'var(--tone-amber-border)',
+                        color: 'var(--tone-amber-text)',
+                      }}
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      含特征音
+                    </span>
+                  )}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,547 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Upload, Trash2, Plus, Volume2, Zap, History, ChevronDown, ChevronUp } from 'lucide-react';
+import { FretboardSVG, type FretboardCellHeat } from '../components/fretboard/FretboardSVG';
+import { formatMidiNoteName } from '../core/music/notes';
+import { createCustomTuning, getTuningSummary } from '../core/music/tunings';
+import type { FretPosition, StringIndex } from '../core/music/types';
+import { playPluckedNote } from '../core/audio/karplusStrong';
+import {
+  buildFretboardHeatmap,
+  buildIntervalHeatmap,
+  summarizeWeakCells,
+} from '../core/training/heatmap';
+import { buildSmartFocusConfig } from '../core/training/generator';
+import { exportBackupJson } from '../core/training/storage';
+import { useAppStore } from '../store/useAppStore';
+
+type HeatMode = 'accuracy' | 'speed';
+
+export function AnalyticsView() {
+  const settings = useAppStore((s) => s.settings);
+  const memoryStats = useAppStore((s) => s.memoryStats);
+  const sessions = useAppStore((s) => s.sessions);
+  const customTunings = useAppStore((s) => s.customTunings);
+  const getCurrentTuning = useAppStore((s) => s.getCurrentTuning);
+  const addCustomTuning = useAppStore((s) => s.addCustomTuning);
+  const removeCustomTuning = useAppStore((s) => s.removeCustomTuning);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const updateDrillConfig = useAppStore((s) => s.updateDrillConfig);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const resetPracticeData = useAppStore((s) => s.resetPracticeData);
+  const getPersistedSnapshot = useAppStore((s) => s.getPersistedSnapshot);
+  const applyImportedBackup = useAppStore((s) => s.applyImportedBackup);
+
+  const tuning = getCurrentTuning();
+  const tier = settings.proficiencyLevel;
+  const [heatMode, setHeatMode] = useState<HeatMode>('accuracy');
+  const [selectedCell, setSelectedCell] = useState<{ stringIndex: StringIndex; fret: number } | null>(null);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [tuningEditorOpen, setTuningEditorOpen] = useState(tier !== 'beginner');
+
+  useEffect(() => {
+    setTuningEditorOpen(tier !== 'beginner');
+  }, [tier]);
+
+  const [newTuningName, setNewTuningName] = useState('');
+  const [draftMidis, setDraftMidis] = useState<[number, number, number, number, number, number]>([
+    ...tuning.stringsMidi,
+  ]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const heatmap = useMemo(
+    () => buildFretboardHeatmap(memoryStats, settings.fretCount),
+    [memoryStats, settings.fretCount],
+  );
+  const intervalHeat = useMemo(() => buildIntervalHeatmap(memoryStats), [memoryStats]);
+  const weakCells = useMemo(() => summarizeWeakCells(heatmap, 8), [heatmap]);
+
+  const heatOverlay = useMemo<FretboardCellHeat[]>(() => {
+    const list: FretboardCellHeat[] = [];
+    for (const row of heatmap) {
+      for (const cell of row) {
+        if (cell.attempts === 0) continue;
+        let bgColor = '#57534e';
+        let text = '';
+        if (heatMode === 'accuracy') {
+          const pct = Math.round(cell.accuracy * 100);
+          text = `${pct}%`;
+          if (cell.level === 'weak') bgColor = '#dc2626';
+          else if (cell.level === 'mastered') bgColor = '#059669';
+          else bgColor = '#d97706';
+        } else {
+          text = cell.avgResponseMs >= 1000 ? `${(cell.avgResponseMs / 1000).toFixed(1)}s` : `${cell.avgResponseMs}`;
+          if (cell.avgResponseMs > 3500) bgColor = '#dc2626';
+          else if (cell.avgResponseMs <= 1800) bgColor = '#059669';
+          else bgColor = '#d97706';
+        }
+        list.push({
+          stringIndex: cell.stringIndex,
+          fret: cell.fret,
+          bgColor,
+          text,
+          opacity: 0.82,
+          selected: selectedCell?.stringIndex === cell.stringIndex && selectedCell?.fret === cell.fret,
+        });
+      }
+    }
+    return list;
+  }, [heatmap, heatMode, selectedCell]);
+
+  const selectedDatum = selectedCell ? heatmap[selectedCell.stringIndex]?.[selectedCell.fret] : null;
+
+  const handleCellClick = (pos: FretPosition) => {
+    setSelectedCell({ stringIndex: pos.stringIndex, fret: pos.fret });
+    void playPluckedNote(pos.midi, { velocity: 0.5 });
+  };
+
+  const handleTargetWeakCells = () => {
+    const current = useAppStore.getState().drillConfig;
+    updateDrillConfig(buildSmartFocusConfig(memoryStats, current, undefined, tier));
+    setActiveTab('practice');
+  };
+
+  const handleExport = () => {
+    const json = exportBackupJson(getPersistedSnapshot());
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fretforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupMessage('已导出 JSON 备份文件。');
+  };
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      applyImportedBackup(text);
+      setBackupMessage('备份导入成功，数据已同步至本地存储。');
+    } catch (err) {
+      setBackupMessage(err instanceof Error ? err.message : '导入失败。');
+    }
+  };
+
+  const handleSaveCustomTuning = () => {
+    const preset = createCustomTuning(newTuningName || '自定义调弦', draftMidis);
+    addCustomTuning(preset);
+    updateSettings({ currentTuningId: preset.id });
+    setNewTuningName('');
+    setBackupMessage(`已保存并切换至调弦：${preset.name}`);
+  };
+
+  return (
+    <div className="space-y-5">
+      {tier === 'beginner' && (
+        <div
+          className="rounded-2xl border px-5 py-3.5 text-sm leading-relaxed"
+          style={{
+            backgroundColor: 'var(--tone-emerald-bg)',
+            borderColor: 'var(--tone-emerald-border)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <strong style={{ color: 'var(--tone-emerald-text)' }}>新手读图提示：</strong>
+          去「训练工坊」完成几轮练习后，这里会自动亮起颜色——
+          <strong style={{ color: 'var(--tone-emerald-text)' }}> 绿色</strong>代表已熟记，
+          <strong style={{ color: 'var(--tone-amber-text)' }}> 黄色</strong>代表还需巩固，
+          <strong style={{ color: 'var(--tone-rose-text)' }}> 红色</strong>代表容易错或反应慢。
+        </div>
+      )}
+
+      {/* 全指板热力图 */}
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">全指板薄弱热力图</h2>
+            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+              红色为高频错误 / 慢反应盲区，绿色为已掌握；点击任意格查看详细统计
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 text-sm">
+              <button
+                type="button"
+                onClick={() => setHeatMode('accuracy')}
+                className={`rounded-lg px-3 py-1 font-bold transition ${
+                  heatMode === 'accuracy'
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                正确率视图
+              </button>
+              <button
+                type="button"
+                onClick={() => setHeatMode('speed')}
+                className={`rounded-lg px-3 py-1 font-bold transition ${
+                  heatMode === 'speed'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                反应耗时视图
+              </button>
+            </div>
+            {weakCells.length > 0 && (
+              <button
+                type="button"
+                onClick={handleTargetWeakCells}
+                className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--tone-rose-bg)',
+                  borderColor: 'var(--tone-rose-border)',
+                  color: 'var(--tone-rose-text)',
+                }}
+              >
+                <Zap className="h-4 w-4" /> 专攻红色盲区
+              </button>
+            )}
+          </div>
+        </div>
+
+        <FretboardSVG
+          tuning={tuning}
+          fretCount={settings.fretCount}
+          leftHanded={settings.leftHanded}
+          woodTheme={settings.woodTheme}
+          heatmapCells={heatOverlay}
+          largeDisplay={settings.fontScale === 'large'}
+          onCellClick={handleCellClick}
+        />
+
+        {selectedDatum && (
+          <div className="mt-4 flex flex-wrap items-center gap-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-sm tabular-nums">
+            <span className="font-bold text-[var(--text-primary)]">
+              {selectedDatum.stringIndex + 1}弦 {selectedDatum.fret}品（
+              {formatMidiNoteName(tuning.stringsMidi[selectedDatum.stringIndex] + selectedDatum.fret)}）
+            </span>
+            <span className="text-[var(--text-secondary)]">尝试次数：{selectedDatum.attempts}</span>
+            <span className="font-semibold" style={{ color: 'var(--tone-emerald-text)' }}>
+              正确率：{selectedDatum.attempts > 0 ? `${Math.round(selectedDatum.accuracy * 100)}%` : '未练习'}
+            </span>
+            <span className="font-semibold" style={{ color: 'var(--tone-cyan-text)' }}>
+              平均耗时：{selectedDatum.attempts > 0 ? `${selectedDatum.avgResponseMs}ms` : '--'}
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* 12 音程掌握度矩阵 */}
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+        <h3 className="mb-3.5 text-base font-bold text-[var(--text-primary)]">12 音程掌握度矩阵</h3>
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6 lg:grid-cols-12">
+          {intervalHeat.map((iv) => (
+            <div
+              key={iv.semitones}
+              className="rounded-xl border p-2.5 text-center"
+              style={
+                iv.level === 'weak'
+                  ? {
+                      backgroundColor: 'var(--tone-rose-bg)',
+                      borderColor: 'var(--tone-rose-border)',
+                    }
+                  : iv.level === 'mastered'
+                    ? {
+                        backgroundColor: 'var(--tone-emerald-bg)',
+                        borderColor: 'var(--tone-emerald-border)',
+                      }
+                    : iv.level === 'learning'
+                      ? {
+                          backgroundColor: 'var(--tone-amber-bg)',
+                          borderColor: 'var(--tone-amber-border)',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-inset)',
+                          borderColor: 'var(--border-subtle)',
+                        }
+              }
+            >
+              <div className="text-base font-extrabold text-[var(--text-primary)]">{iv.short}</div>
+              <div className="text-[13px] text-[var(--text-secondary)]">{iv.chineseName}</div>
+              <div className="mt-1 font-mono text-[13px] font-bold tabular-nums text-[var(--text-primary)]">
+                {iv.attempts > 0 ? `${Math.round(iv.accuracy * 100)}%` : '--'}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 近期训练记录 & 自定义调弦编辑器 */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+          <h3 className="mb-3.5 inline-flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+            <History className="h-4.5 w-4.5" style={{ color: 'var(--tone-cyan-text)' }} /> 最近训练记录
+          </h3>
+          {sessions.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[var(--text-muted)]">
+              暂无训练记录，去「训练工坊」完成第一轮。
+            </p>
+          ) : (
+            <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+              {sessions.slice(0, 15).map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-sm tabular-nums"
+                >
+                  <div>
+                    <span className="font-bold text-[var(--text-primary)]">
+                      {s.category === 'note'
+                        ? '单音'
+                        : s.category === 'interval'
+                          ? '音程'
+                          : s.category === 'chord'
+                            ? '和弦'
+                            : '音阶'}
+                    </span>
+                    <span className="ml-2.5 text-[13px] text-[var(--text-muted)]">
+                      {s.inputMode === 'mic' ? '持琴' : '点击'} ·{' '}
+                      {new Date(s.timestamp).toLocaleString('zh-CN', {
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3.5">
+                    <span className="font-bold" style={{ color: 'var(--tone-emerald-text)' }}>
+                      {Math.round((s.correctCount / Math.max(1, s.totalQuestions)) * 100)}%
+                    </span>
+                    <span className="font-mono text-[13px]" style={{ color: 'var(--tone-cyan-text)' }}>
+                      {s.avgResponseMs}ms
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 自定义调弦编辑器 */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setTuningEditorOpen((v) => !v)}
+            className="flex w-full items-center justify-between text-left"
+          >
+            <h3 className="text-base font-bold text-[var(--text-primary)]">
+              自定义调弦预设编辑器
+              {tier === 'beginner' && (
+                <span className="ml-2 text-[13px] font-normal text-[var(--text-muted)]">
+                  （进阶功能）
+                </span>
+              )}
+            </h3>
+            {tuningEditorOpen ? (
+              <ChevronUp className="h-5 w-5 text-[var(--text-muted)]" />
+            ) : (
+              <ChevronDown className="h-5 w-5 text-[var(--text-muted)]" />
+            )}
+          </button>
+
+          {tuningEditorOpen && (
+            <div className="mt-4">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {([5, 4, 3, 2, 1, 0] as StringIndex[]).map((sIdx) => {
+                  const midi = draftMidis[sIdx];
+                  return (
+                    <div
+                      key={sIdx}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2 text-center"
+                    >
+                      <div className="text-[13px] font-medium text-[var(--text-secondary)]">
+                        {sIdx + 1}弦
+                      </div>
+                      <div
+                        className="my-1 font-mono text-base font-bold"
+                        style={{ color: 'var(--accent-text)' }}
+                      >
+                        {formatMidiNoteName(midi)}
+                      </div>
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...draftMidis] as [
+                              number,
+                              number,
+                              number,
+                              number,
+                              number,
+                              number,
+                            ];
+                            next[sIdx] = Math.max(28, next[sIdx] - 1);
+                            setDraftMidis(next);
+                            void playPluckedNote(next[sIdx]);
+                          }}
+                          className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-sm font-bold text-[var(--text-primary)] hover:opacity-85"
+                        >
+                          -
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void playPluckedNote(midi)}
+                          aria-label={`试听${sIdx + 1}弦`}
+                          className="rounded-md bg-[var(--bg-elevated)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...draftMidis] as [
+                              number,
+                              number,
+                              number,
+                              number,
+                              number,
+                              number,
+                            ];
+                            next[sIdx] = Math.min(76, next[sIdx] + 1);
+                            setDraftMidis(next);
+                            void playPluckedNote(next[sIdx]);
+                          }}
+                          className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-sm font-bold text-[var(--text-primary)] hover:opacity-85"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex gap-2.5">
+                <input
+                  type="text"
+                  placeholder="输入调弦名称（如 Open G）"
+                  value={newTuningName}
+                  onChange={(e) => setNewTuningName(e.target.value)}
+                  className="h-10 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveCustomTuning}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  <Plus className="h-4 w-4" /> 保存预设
+                </button>
+              </div>
+
+              {customTunings.length > 0 && (
+                <div className="mt-3.5 space-y-2">
+                  {customTunings.map((ct) => (
+                    <div
+                      key={ct.id}
+                      className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2 text-sm"
+                    >
+                      <span>
+                        <strong className="text-[var(--text-primary)]">{ct.name}</strong>
+                        <span className="ml-2 font-mono text-[13px] text-[var(--text-muted)]">
+                          {getTuningSummary(ct)}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeCustomTuning(ct.id)}
+                        className="text-[13px] font-semibold hover:underline"
+                        style={{ color: 'var(--tone-rose-text)' }}
+                      >
+                        删除
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* 本地数据备份与恢复 */}
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-[var(--text-primary)]">本地数据备份与重置</h3>
+            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+              全部训练进度与自定义调弦保存在浏览器本地 IndexedDB，支持离线与 JSON 迁移
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            >
+              <Download className="h-4 w-4" /> 导出 JSON 备份
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            >
+              <Upload className="h-4 w-4" /> 导入恢复
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => void handleImportFile(e.target.files?.[0])}
+            />
+            {!confirmReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold"
+                style={{
+                  backgroundColor: 'var(--tone-rose-bg)',
+                  borderColor: 'var(--tone-rose-border)',
+                  color: 'var(--tone-rose-text)',
+                }}
+              >
+                <Trash2 className="h-4 w-4" /> 清空记录
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void resetPracticeData();
+                    setConfirmReset(false);
+                    setBackupMessage('已清空全部训练记录。');
+                  }}
+                  className="rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-bold text-white"
+                >
+                  确认清空
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-sm font-semibold text-[var(--text-secondary)]"
+                >
+                  取消
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+        {backupMessage && (
+          <div
+            className="mt-3 rounded-xl border px-4 py-2 text-sm font-medium"
+            style={{
+              backgroundColor: 'var(--tone-cyan-bg)',
+              borderColor: 'var(--tone-cyan-border)',
+              color: 'var(--tone-cyan-text)',
+            }}
+          >
+            {backupMessage}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
