@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Volume2, Layers, Info } from 'lucide-react';
+import { Volume2, Layers, Info, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 import { FretboardSVG, type FretboardMarker } from '../components/fretboard/FretboardSVG';
 import { DiatonicChordStrip } from '../components/theory/DiatonicChordStrip';
 import { ConceptBadge, TheoryGuideCard } from '../components/theory/TheoryGuideCard';
@@ -59,9 +59,22 @@ function LegendItemWithTooltip({
   alignRight: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
 
   return (
     <span
+      ref={wrapRef}
       className="relative inline-flex"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
@@ -80,8 +93,8 @@ function LegendItemWithTooltip({
       {open && (
         <div
           role="tooltip"
-          className={`absolute bottom-full z-40 mb-2.5 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 text-left shadow-2xl ${
-            alignRight ? 'right-0' : 'left-0'
+          className={`fixed inset-x-3 bottom-20 z-50 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 text-left shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-full sm:mb-2.5 sm:w-72 sm:max-w-[calc(100vw-2rem)] ${
+            alignRight ? 'sm:right-0' : 'sm:left-0'
           }`}
         >
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
@@ -108,6 +121,7 @@ export function ExploreView() {
 
   const tuning = getCurrentTuning();
   const tier = settings.proficiencyLevel;
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const availableRoots = useMemo(() => getRootsForTier(tier), [tier]);
   const availableScales = useMemo(() => getScalesForTier(tier), [tier]);
   const availableChords = useMemo(() => getChordsForTier(tier), [tier]);
@@ -588,9 +602,122 @@ export function ExploreView() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* 1. 精简核心控制区（紧贴指板上方，保障首屏完整露出大指板） */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
+    <div className="space-y-3 sm:space-y-5">
+      {/* 1. 精简核心控制区（手机端默认收拢为摘要胶囊，首屏直出大指板） */}
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
+        {/* 手机端摘要与展开条 */}
+        <div className="flex items-center justify-between gap-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-left"
+          >
+            <span className="truncate text-sm font-extrabold text-[var(--text-primary)]">
+              {rootSpec.label} {scaleDef.name}
+            </span>
+            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-1.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+              {explore.systemMode === 'full'
+                ? '全指板'
+                : explore.systemMode === 'caged'
+                  ? 'CAGED'
+                  : '3NPS'}
+            </span>
+            {explore.overlayChordEnabled && (
+              <span
+                className="rounded-md border px-1.5 py-0.5 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--tone-emerald-bg)',
+                  borderColor: 'var(--tone-emerald-border)',
+                  color: 'var(--tone-emerald-text)',
+                }}
+              >
+                + {activeDiatonicEntry ? activeDiatonicEntry.chordLabel : `${activeChordRootSpec.label}${chordDef.symbol}`}
+              </span>
+            )}
+          </button>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePlayScale}
+              aria-label="试听音阶"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+            >
+              <Volume2 className="h-4 w-4" style={{ color: 'var(--accent-text)' }} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              aria-expanded={mobileFiltersOpen}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition ${
+                mobileFiltersOpen
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>{mobileFiltersOpen ? '收起' : '筛选'}</span>
+              {mobileFiltersOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* 手机端折叠态下仍保留 CAGED/3NPS 一键切把位条 */}
+        {!mobileFiltersOpen && explore.systemMode === 'caged' && (
+          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto sm:hidden">
+            {(['ALL', 'C', 'A', 'G', 'E', 'D'] as const).map((shape) => (
+              <button
+                key={shape}
+                type="button"
+                onClick={() =>
+                  updateExplore({
+                    selectedCagedShape: shape as CagedShapeName | 'ALL',
+                    overlayVoicingIndex: 0,
+                  })
+                }
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  explore.selectedCagedShape === shape
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                    : 'bg-[var(--bg-inset)] text-[var(--text-muted)]'
+                }`}
+              >
+                {shape === 'ALL' ? '全部' : `${shape}型`}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!mobileFiltersOpen && explore.systemMode === '3nps' && (
+          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto sm:hidden">
+            {npsResult.patterns.map((pat, idx) => (
+              <button
+                key={pat.index}
+                type="button"
+                onClick={() =>
+                  updateExplore({
+                    selectedNpsIndex: idx + 1,
+                    overlayVoicingIndex: 0,
+                  })
+                }
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
+                  explore.selectedNpsIndex === idx + 1
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                    : 'bg-[var(--bg-inset)] text-[var(--text-muted)]'
+                }`}
+              >
+                {npsResult.fallbackMode === '3nps'
+                  ? `P${idx + 1} (${pat.minFret}-${pat.maxFret})`
+                  : `${pat.label}`}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className={mobileFiltersOpen ? 'mt-3 block' : 'hidden sm:block'}>
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-12">
           {/* 调性根音 */}
           <div className="lg:col-span-2">
@@ -677,7 +804,7 @@ export function ExploreView() {
               <span>标记显示</span>
               <ConceptBadge conceptKey="root-degree" />
             </label>
-            <div className="flex h-10 flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
+            <div className="flex min-h-10 flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
               {(tier === 'beginner'
                 ? ([
                     { id: 'note', label: '音名' },
@@ -696,7 +823,7 @@ export function ExploreView() {
                   key={m.id}
                   type="button"
                   onClick={() => updateExplore({ labelMode: m.id as ExploreLabelMode })}
-                  className={`flex-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-bold transition ${
+                  className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-bold transition ${
                     explore.labelMode === m.id
                       ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -906,6 +1033,7 @@ export function ExploreView() {
             <span>{npsResult.notice}</span>
           </div>
         )}
+        </div>
       </section>
 
       {/* 2. 主指板（绝对 C 位） */}

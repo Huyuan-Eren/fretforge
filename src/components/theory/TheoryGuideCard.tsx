@@ -126,7 +126,7 @@ export function TheoryGuideCard({
   return (
     <section
       className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] ${
-        compact ? 'p-4' : 'p-5'
+        compact ? 'p-3 sm:p-4' : 'p-3.5 sm:p-5'
       } shadow-sm`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -538,13 +538,13 @@ export function ConceptBadge({ conceptKey, label }: ConceptBadgeProps) {
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [open]);
 
   return (
@@ -560,7 +560,7 @@ export function ConceptBadge({ conceptKey, label }: ConceptBadgeProps) {
         {label && <span>{label}</span>}
       </button>
       {open && (
-        <div className="absolute left-0 top-7 z-40 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 text-left shadow-2xl">
+        <div className="fixed inset-x-3 top-16 z-50 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 text-left shadow-2xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-7 sm:w-72 sm:max-w-[calc(100vw-2rem)]">
           <div className="flex items-start justify-between gap-2">
             <div className="text-sm font-bold" style={{ color: 'var(--tone-cyan-text)' }}>
               {item.title}

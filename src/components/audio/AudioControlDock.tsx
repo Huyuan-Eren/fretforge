@@ -11,15 +11,21 @@ import {
   Settings2,
   Headphones,
   X,
+  Compass,
+  Target,
+  BarChart3,
+  AudioWaveform,
 } from 'lucide-react';
 import { supportsAudioOutputSelection } from '../../core/audio/audioContext';
 import type { AudioDeviceSnapshot } from '../../core/audio/audioDevices';
 import { MetronomeEngine, type TimeSignatureBeats } from '../../core/audio/metronome';
 import type { MicPitchMonitor } from '../../core/audio/micInput';
 import { formatMidiNoteName } from '../../core/music/notes';
-import { useAppStore } from '../../store/useAppStore';
+import { useAppStore, type AppTab } from '../../store/useAppStore';
 
 interface AudioControlDockProps {
+  activeTab: AppTab;
+  onSelectTab: (tab: AppTab) => void;
   micMonitor: MicPitchMonitor;
   audioSnapshot: AudioDeviceSnapshot;
   onMicToggle: () => Promise<void>;
@@ -30,6 +36,8 @@ interface AudioControlDockProps {
 }
 
 export function AudioControlDock({
+  activeTab,
+  onSelectTab,
   micMonitor,
   audioSnapshot,
   onMicToggle,
@@ -47,6 +55,7 @@ export function AudioControlDock({
   const setMetronomeState = useAppStore((s) => s.setMetronomeState);
 
   const [micMenuOpen, setMicMenuOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const micMenuRef = useRef<HTMLDivElement | null>(null);
   const metronomeRef = useRef<MetronomeEngine | null>(null);
   const canSelectOutput = supportsAudioOutputSelection();
@@ -90,22 +99,25 @@ export function AudioControlDock({
   }, [liveMic.notice, onDismissNotice]);
 
   useEffect(() => {
-    if (!micMenuOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (micMenuRef.current && !micMenuRef.current.contains(e.target as Node)) {
+    if (!micMenuOpen && !mobileSheetOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (micMenuOpen && micMenuRef.current && !micMenuRef.current.contains(e.target as Node)) {
         setMicMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMicMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMicMenuOpen(false);
+        setMobileSheetOpen(false);
+      }
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [micMenuOpen]);
+  }, [micMenuOpen, mobileSheetOpen]);
 
   const toggleMetronome = async () => {
     const engine = metronomeRef.current;
@@ -147,26 +159,155 @@ export function AudioControlDock({
             color: 'var(--tone-cyan-text)',
           };
 
+  const deviceSettingsContent = (
+    <div className="space-y-3.5">
+      <div className="space-y-1.5">
+        <label
+          htmlFor="mic-device-select"
+          className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+        >
+          收音输入（麦 / 声卡）
+        </label>
+        <select
+          id="mic-device-select"
+          aria-label="选择音频输入设备"
+          value={liveMic.selectedDeviceId}
+          onChange={(e) => void onSelectInputDevice(e.target.value)}
+          className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+        >
+          <option value="">
+            跟随系统默认
+            {audioSnapshot.defaultInputLabel ? ` (${audioSnapshot.defaultInputLabel})` : ''}
+          </option>
+          {audioSnapshot.inputs.map((d) => (
+            <option key={d.deviceId} value={d.deviceId}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="output-device-select"
+          className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+        >
+          播放输出（外放 / 耳机）
+        </label>
+        {canSelectOutput ? (
+          <select
+            id="output-device-select"
+            aria-label="选择音频输出设备"
+            value={settings.preferredOutputDeviceId}
+            onChange={(e) => void onSelectOutputDevice(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+          >
+            <option value="">
+              跟随系统默认
+              {audioSnapshot.defaultOutputLabel ? ` (${audioSnapshot.defaultOutputLabel})` : ''}
+            </option>
+            {audioSnapshot.outputs.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-2 text-xs text-[var(--text-muted)]">
+            当前浏览器不支持网页切换输出设备，外放/耳机由系统自动切换。
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3">
+        <div className="text-xs font-bold text-[var(--text-secondary)]">耳机热插拔策略</div>
+        <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-[var(--text-primary)]">
+          <span>插入新耳机麦自动切换</span>
+          <input
+            type="checkbox"
+            checked={settings.autoSwitchNewMic}
+            onChange={(e) => updateSettings({ autoSwitchNewMic: e.target.checked })}
+            className="h-4 w-4 accent-[var(--accent-primary)]"
+          />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-[var(--text-primary)]">
+          <span>未开麦时插入自动开启收音</span>
+          <input
+            type="checkbox"
+            checked={settings.autoStartMicOnPlug}
+            onChange={(e) => updateSettings({ autoStartMicOnPlug: e.target.checked })}
+            className="h-4 w-4 accent-[var(--accent-primary)]"
+          />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-[var(--text-primary)]">
+          <span>锁定当前收音设备</span>
+          <input
+            type="checkbox"
+            checked={settings.lockMicDevice}
+            onChange={(e) => updateSettings({ lockMicDevice: e.target.checked })}
+            className="h-4 w-4 accent-[var(--accent-primary)]"
+          />
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="font-semibold text-[var(--text-secondary)]">实时电平与噪声门限</span>
+          <span className="font-mono tabular-nums text-[var(--text-muted)]">
+            {settings.noiseGate.toFixed(3)}
+          </span>
+        </div>
+        <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)]">
+          <div
+            className="h-full transition-all duration-75"
+            style={{
+              width: `${meterPercent}%`,
+              backgroundColor: meterPercent >= gatePercent ? '#10b981' : 'var(--text-muted)',
+            }}
+          />
+          <div
+            className="absolute top-0 h-full w-0.5 bg-[var(--accent-primary)]"
+            style={{ left: `${gatePercent}%` }}
+          />
+        </div>
+        <input
+          type="range"
+          aria-label="噪声门限"
+          min={0.004}
+          max={0.08}
+          step={0.002}
+          value={settings.noiseGate}
+          onChange={(e) => updateSettings({ noiseGate: Number(e.target.value) })}
+          className="h-1.5 w-full accent-[var(--accent-primary)]"
+        />
+      </div>
+
+      <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+        USB / Type-C / 独立分孔支持热识别；3.5mm 复合口由系统底层切换麦。
+      </p>
+    </div>
+  );
+
   return (
     <footer
-      className="sticky bottom-0 z-20 border-t border-[var(--border-subtle)] backdrop-blur-md"
+      className="adaptive-sticky-footer pb-safe z-20 border-t border-[var(--border-subtle)] backdrop-blur-md"
       style={{ backgroundColor: 'var(--bg-header)' }}
     >
       {notice && (
         <div
-          className="border-b px-4 py-2 text-sm font-medium"
+          className="border-b px-3 py-1.5 text-xs font-medium sm:px-4 sm:py-2 sm:text-sm"
           style={noticeStyle}
           role="status"
           aria-live="polite"
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2.5">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2">
             <Headphones className="h-4 w-4 shrink-0" />
             <span className="text-center">{notice.message}</span>
             {notice.actionLabel && (
               <button
                 type="button"
                 onClick={() => void onPromptStartMic(notice.actionDeviceId)}
-                className="rounded-lg border px-2.5 py-0.5 text-[13px] font-bold transition hover:opacity-90"
+                className="rounded-lg border px-2.5 py-0.5 text-xs font-bold transition hover:opacity-90 sm:text-[13px]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-strong)',
@@ -188,13 +329,282 @@ export function AudioControlDock({
         </div>
       )}
 
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        {/* 左侧：持琴收音、设置弹层与大字调音表 */}
-        <div className="flex flex-wrap items-center gap-2.5">
+      {/* 手机端（<640px）：唯一单行底部 Tab 导航 + 音频抽屉触发器 */}
+      <nav
+        className="flex items-center justify-around gap-1 px-2 py-1.5 sm:hidden"
+        aria-label="移动端主导航与音频控制"
+      >
+        {(
+          [
+            { id: 'explore', label: '探索', icon: Compass },
+            { id: 'practice', label: '训练', icon: Target },
+            { id: 'analytics', label: '热力图', icon: BarChart3 },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelectTab(id)}
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition ${
+                active
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setMobileSheetOpen(true)}
+          aria-expanded={mobileSheetOpen}
+          aria-label="打开音频与设备面板"
+          className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition"
+          style={
+            liveMic.active
+              ? {
+                  backgroundColor: 'var(--tone-emerald-bg)',
+                  color: 'var(--tone-emerald-text)',
+                }
+              : {
+                  color: 'var(--text-secondary)',
+                }
+          }
+        >
+          <span className="relative inline-flex items-center">
+            {liveMic.active ? <Mic className="h-4 w-4" /> : <AudioWaveform className="h-4 w-4" />}
+            {(liveMic.active || metronomeRunning) && (
+              <span
+                className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: liveMic.active
+                    ? '#10b981'
+                    : lastMetronomeAccent
+                      ? '#e56b26'
+                      : '#0891b2',
+                }}
+              />
+            )}
+          </span>
+          <span className="font-mono">
+            {liveMic.active && frame?.detected ? noteName : '音频'}
+          </span>
+        </button>
+      </nav>
+
+      {/* 手机端底部抽屉（Bottom Sheet）：收纳完整收音、调音表、节拍器、音量与设备设置 */}
+      {mobileSheetOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-black/55 sm:hidden"
+            aria-hidden="true"
+            onClick={() => setMobileSheetOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="琴房音频与设备控制"
+            className="pb-safe fixed inset-x-0 bottom-0 z-50 max-h-[84dvh] space-y-4 overflow-y-auto rounded-t-2xl border-t border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-2xl sm:hidden"
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-base font-extrabold text-[var(--text-primary)]">
+                琴房音频与设备
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(false)}
+                aria-label="关闭音频面板"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-secondary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* 收音开关 + 实时调音表 */}
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3">
+              <button
+                type="button"
+                onClick={() => void onMicToggle()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition"
+                style={
+                  liveMic.active
+                    ? {
+                        backgroundColor: 'var(--tone-emerald-bg)',
+                        borderColor: 'var(--tone-emerald-border)',
+                        color: 'var(--tone-emerald-text)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-strong)',
+                        color: 'var(--text-primary)',
+                      }
+                }
+              >
+                {liveMic.active ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                <span>{liveMic.active ? '停止收音' : '持琴收音'}</span>
+              </button>
+
+              <div className="flex flex-1 items-center gap-2">
+                <span
+                  className="w-10 text-center font-mono text-base font-extrabold tabular-nums"
+                  style={{
+                    color: frame?.detected
+                      ? isInTune
+                        ? 'var(--tone-emerald-text)'
+                        : 'var(--tone-amber-text)'
+                      : 'var(--text-muted)',
+                  }}
+                >
+                  {noteName}
+                </span>
+                <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-surface)] ring-1 ring-[var(--border-subtle)]">
+                  <div
+                    className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2"
+                    style={{ backgroundColor: 'var(--text-muted)' }}
+                  />
+                  {frame?.detected && (
+                    <div
+                      className="absolute top-0 h-full w-2.5 -translate-x-1/2 rounded-full transition-all duration-75"
+                      style={{
+                        left: `${50 + clampedCentsOffset}%`,
+                        backgroundColor: isInTune ? '#10b981' : '#f59e0b',
+                      }}
+                    />
+                  )}
+                </div>
+                <span className="w-10 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                  {frame?.detected ? `${cents > 0 ? '+' : ''}${cents}c` : '0c'}
+                </span>
+              </div>
+            </div>
+
+            {/* 节拍器 */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void toggleMetronome()}
+                  aria-label={metronomeRunning ? '停止节拍器' : '启动节拍器'}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                    metronomeRunning
+                      ? 'bg-[var(--accent-primary)] text-white'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  {metronomeRunning ? (
+                    <Square className="h-4 w-4 fill-current" />
+                  ) : (
+                    <Play className="h-4 w-4 fill-current" />
+                  )}
+                </button>
+                <span
+                  className="h-3 w-3 rounded-full transition-all"
+                  style={{
+                    backgroundColor: metronomeRunning
+                      ? lastMetronomeAccent
+                        ? '#e56b26'
+                        : '#0891b2'
+                      : 'var(--border-strong)',
+                  }}
+                />
+                <span className="text-sm font-bold text-[var(--text-primary)]">节拍器</span>
+                {metronomeRunning && metronomeBeat >= 0 && (
+                  <span
+                    className="font-mono text-sm font-bold tabular-nums"
+                    style={{ color: 'var(--accent-text)' }}
+                  >
+                    #{metronomeBeat + 1}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ bpm: Math.max(40, settings.bpm - 5) })}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
+                  aria-label="降低BPM"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-11 text-center font-mono text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                  {settings.bpm}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ bpm: Math.min(200, settings.bpm + 5) })}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
+                  aria-label="提高BPM"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <select
+                  aria-label="拍号"
+                  value={settings.beatsPerBar}
+                  onChange={(e) =>
+                    updateSettings({ beatsPerBar: Number(e.target.value) as TimeSignatureBeats })
+                  }
+                  className="h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs font-bold text-[var(--text-primary)] outline-none"
+                >
+                  <option value={4}>4/4</option>
+                  <option value={3}>3/4</option>
+                  <option value={6}>6/8</option>
+                </select>
+              </div>
+            </div>
+
+            {/* 主音量 */}
+            <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-2.5">
+              <button
+                type="button"
+                aria-label={settings.muted ? '取消静音' : '静音'}
+                onClick={() => updateSettings({ muted: !settings.muted })}
+                className="rounded-lg p-1 text-[var(--text-secondary)]"
+              >
+                {settings.muted ? (
+                  <VolumeX className="h-5 w-5 text-rose-500" />
+                ) : (
+                  <Volume2 className="h-5 w-5" />
+                )}
+              </button>
+              <span className="shrink-0 text-xs font-semibold text-[var(--text-secondary)]">
+                主音量
+              </span>
+              <input
+                type="range"
+                aria-label="主音量"
+                min={0}
+                max={1}
+                step={0.05}
+                value={settings.muted ? 0 : settings.masterVolume}
+                onChange={(e) =>
+                  updateSettings({ masterVolume: Number(e.target.value), muted: false })
+                }
+                className="h-2 flex-1 accent-[var(--accent-primary)]"
+              />
+              <span className="w-9 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                {settings.muted ? '0%' : `${Math.round(settings.masterVolume * 100)}%`}
+              </span>
+            </div>
+
+            {deviceSettingsContent}
+          </div>
+        </>
+      )}
+
+      {/* 平板与桌面端（>=640px）：严格单行零折行底栏 */}
+      <div className="mx-auto hidden max-w-7xl flex-nowrap items-center justify-between gap-2 px-4 py-2 sm:flex lg:gap-3 lg:px-6 lg:py-2.5">
+        {/* 左侧：持琴收音、设置弹层与紧凑调音表 */}
+        <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
           <button
             type="button"
             onClick={() => void onMicToggle()}
-            className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold transition"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-sm font-semibold transition lg:px-3.5 lg:py-2"
             style={
               liveMic.active
                 ? {
@@ -221,20 +631,22 @@ export function AudioControlDock({
               aria-expanded={micMenuOpen}
               aria-label="音频输入输出设备设置"
               title={liveMic.activeDeviceLabel || '音频输入输出设备设置'}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-sm font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-sm font-semibold transition lg:py-2 ${
                 micMenuOpen
                   ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Settings2 className="h-4 w-4" />
-              <span className="hidden sm:inline">音频设备</span>
+              <span className="hidden lg:inline">音频设备</span>
             </button>
 
             {micMenuOpen && (
-              <div className="absolute bottom-full left-0 z-40 mb-2 w-80 space-y-3.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-2xl">
+              <div className="absolute bottom-full left-0 z-40 mb-2 max-h-[75dvh] w-[min(20rem,calc(100vw-2rem))] space-y-3.5 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-2xl">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-sm font-bold text-[var(--text-primary)]">音频输入与输出设备</div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">
+                    音频输入与输出设备
+                  </div>
                   {liveMic.active && liveMic.activeDeviceLabel && (
                     <span
                       className="max-w-[140px] truncate rounded-md border px-1.5 py-0.5 text-[11px] font-semibold"
@@ -250,141 +662,37 @@ export function AudioControlDock({
                   )}
                 </div>
 
-                {/* 收音输入 */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="mic-device-select"
-                    className="block text-[13px] font-semibold text-[var(--text-secondary)]"
-                  >
-                    收音输入（麦 / 声卡）
-                  </label>
-                  <select
-                    id="mic-device-select"
-                    aria-label="选择音频输入设备"
-                    value={liveMic.selectedDeviceId}
-                    onChange={(e) => void onSelectInputDevice(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
-                  >
-                    <option value="">
-                      跟随系统默认
-                      {audioSnapshot.defaultInputLabel ? ` (${audioSnapshot.defaultInputLabel})` : ''}
-                    </option>
-                    {audioSnapshot.inputs.map((d) => (
-                      <option key={d.deviceId} value={d.deviceId}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* 播放输出 */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="output-device-select"
-                    className="block text-[13px] font-semibold text-[var(--text-secondary)]"
-                  >
-                    播放输出（外放 / 耳机）
-                  </label>
-                  {canSelectOutput ? (
-                    <select
-                      id="output-device-select"
-                      aria-label="选择音频输出设备"
-                      value={settings.preferredOutputDeviceId}
-                      onChange={(e) => void onSelectOutputDevice(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
-                    >
-                      <option value="">
-                        跟随系统默认
-                        {audioSnapshot.defaultOutputLabel ? ` (${audioSnapshot.defaultOutputLabel})` : ''}
-                      </option>
-                      {audioSnapshot.outputs.map((d) => (
-                        <option key={d.deviceId} value={d.deviceId}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-2 text-[12px] text-[var(--text-muted)]">
-                      当前浏览器不支持网页切换输出设备，外放/耳机由系统自动切换。
-                    </div>
-                  )}
-                </div>
-
-                {/* 耳机热插拔策略 */}
-                <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3">
-                  <div className="text-[12px] font-bold text-[var(--text-secondary)]">耳机热插拔策略</div>
-                  <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-[var(--text-primary)]">
-                    <span>插入新耳机麦自动切换</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.autoSwitchNewMic}
-                      onChange={(e) => updateSettings({ autoSwitchNewMic: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--accent-primary)]"
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-[var(--text-primary)]">
-                    <span>未开麦时插入自动开启收音</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.autoStartMicOnPlug}
-                      onChange={(e) => updateSettings({ autoStartMicOnPlug: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--accent-primary)]"
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-[var(--text-primary)]">
-                    <span>锁定当前收音设备</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.lockMicDevice}
-                      onChange={(e) => updateSettings({ lockMicDevice: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--accent-primary)]"
-                    />
-                  </label>
-                </div>
-
-                <div className="space-y-2">
+                {/* 平板端弹出层内置主音量滑块 */}
+                <div className="space-y-1.5 lg:hidden">
                   <div className="flex items-center justify-between text-[13px]">
-                    <span className="font-semibold text-[var(--text-secondary)]">实时电平与噪声门限</span>
+                    <span className="font-semibold text-[var(--text-secondary)]">主音量</span>
                     <span className="font-mono tabular-nums text-[var(--text-muted)]">
-                      {settings.noiseGate.toFixed(3)}
+                      {settings.muted ? '0%' : `${Math.round(settings.masterVolume * 100)}%`}
                     </span>
-                  </div>
-                  <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)]">
-                    <div
-                      className="h-full transition-all duration-75"
-                      style={{
-                        width: `${meterPercent}%`,
-                        backgroundColor: meterPercent >= gatePercent ? '#10b981' : 'var(--text-muted)',
-                      }}
-                    />
-                    <div
-                      className="absolute top-0 h-full w-0.5 bg-[var(--accent-primary)]"
-                      style={{ left: `${gatePercent}%` }}
-                    />
                   </div>
                   <input
                     type="range"
-                    aria-label="噪声门限"
-                    min={0.004}
-                    max={0.08}
-                    step={0.002}
-                    value={settings.noiseGate}
-                    onChange={(e) => updateSettings({ noiseGate: Number(e.target.value) })}
+                    aria-label="主音量"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={settings.muted ? 0 : settings.masterVolume}
+                    onChange={(e) =>
+                      updateSettings({ masterVolume: Number(e.target.value), muted: false })
+                    }
                     className="h-1.5 w-full accent-[var(--accent-primary)]"
                   />
                 </div>
 
-                <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
-                  USB / Type-C / 独立分孔支持热识别；3.5mm 复合口由系统底层切换麦。
-                </p>
+                {deviceSettingsContent}
               </div>
             )}
           </div>
 
           {/* 迷你实时调音表 */}
-          <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5">
             <span
-              className="w-10 text-center font-mono text-base font-extrabold tabular-nums"
+              className="w-9 text-center font-mono text-sm font-extrabold tabular-nums lg:w-10 lg:text-base"
               style={{
                 color: frame?.detected
                   ? isInTune
@@ -395,7 +703,7 @@ export function AudioControlDock({
             >
               {noteName}
             </span>
-            <div className="relative h-2.5 w-24 overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)]">
+            <div className="relative h-2.5 w-16 overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)] lg:w-24">
               <div
                 className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2"
                 style={{ backgroundColor: 'var(--text-muted)' }}
@@ -410,15 +718,15 @@ export function AudioControlDock({
                 />
               )}
             </div>
-            <span className="w-11 text-right font-mono text-[13px] font-semibold tabular-nums text-[var(--text-secondary)]">
+            <span className="hidden w-11 text-right font-mono text-[13px] font-semibold tabular-nums text-[var(--text-secondary)] md:inline-block">
               {frame?.detected ? `${cents > 0 ? '+' : ''}${cents}c` : '0c'}
             </span>
           </div>
         </div>
 
         {/* 右侧：节拍器与主音量 */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+        <div className="flex shrink-0 items-center gap-2 lg:gap-3">
+          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 lg:gap-2 lg:px-2.5">
             <button
               type="button"
               onClick={() => void toggleMetronome()}
@@ -455,7 +763,7 @@ export function AudioControlDock({
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className="w-11 text-center font-mono text-sm font-bold tabular-nums text-[var(--text-primary)]">
+            <span className="w-9 text-center font-mono text-sm font-bold tabular-nums text-[var(--text-primary)] lg:w-11">
               {settings.bpm}
             </span>
             <button
@@ -513,7 +821,7 @@ export function AudioControlDock({
               onChange={(e) =>
                 updateSettings({ masterVolume: Number(e.target.value), muted: false })
               }
-              className="h-1.5 w-20 accent-[var(--accent-primary)]"
+              className="hidden h-1.5 w-20 accent-[var(--accent-primary)] lg:block"
             />
           </div>
         </div>
@@ -521,7 +829,7 @@ export function AudioControlDock({
 
       {liveMic.error && (
         <div
-          className="border-t px-4 py-2 text-center text-sm font-medium"
+          className="border-t px-3 py-1.5 text-center text-xs font-medium sm:px-4 sm:py-2 sm:text-sm"
           style={{
             backgroundColor: 'var(--tone-rose-bg)',
             borderColor: 'var(--tone-rose-border)',

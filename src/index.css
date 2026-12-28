@@ -104,11 +104,31 @@
 }
 
 html {
-  font-size: 16px;
+  font-size: 14px;
 }
 
 html[data-font-scale="large"] {
-  font-size: 18.5px;
+  font-size: 15.5px;
+}
+
+@media (min-width: 640px) {
+  html {
+    font-size: 15px;
+  }
+
+  html[data-font-scale="large"] {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: 16px;
+  }
+
+  html[data-font-scale="large"] {
+    font-size: 18.5px;
+  }
 }
 
 html,
@@ -127,6 +147,48 @@ body,
     -apple-system,
     BlinkMacSystemFont,
     sans-serif;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+/* 全面屏安全区 */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 矮横屏（手机横放持琴）自动释放吸顶栏，保留指板纵向高度 */
+.adaptive-sticky-header {
+  position: sticky;
+  top: 0;
+}
+
+.adaptive-sticky-footer {
+  position: sticky;
+  bottom: 0;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .adaptive-sticky-header,
+  .adaptive-sticky-footer {
+    position: static;
+  }
+}
+
+/* 隐藏横向滑动条（用于移动端级数带与把位快跳） */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .font-mono {

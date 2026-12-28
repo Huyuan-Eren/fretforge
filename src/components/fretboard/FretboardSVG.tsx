@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { FretPosition, StringIndex, TuningPreset } from '../../core/music/types';
 import { formatMidiNoteName, makePositionKey } from '../../core/music/notes';
+import { computeScrollLeftForRange, resolveFretboardViewportMode } from './fretboardLayout';
 
 export interface FretboardMarker {
   stringIndex: StringIndex;
@@ -100,17 +101,18 @@ export function FretboardSVG({
   showOpenStringNames = true,
 }: FretboardSVGProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [isMobilePortrait, setIsMobilePortrait] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [viewport, setViewport] = useState<{ width: number; height: number }>(() => {
+    if (typeof window === 'undefined') return { width: 1280, height: 800 };
+    return { width: window.innerWidth, height: window.innerHeight };
+  });
   const [windowStart, setWindowStart] = useState(0);
-  const windowSpan = 6; // 手机竖屏默认展示 6 品大触控视窗
 
-  // 监测窄屏竖屏状态，自动启用把位聚焦视窗
+  // 监测视口尺寸，驱动三态指板视窗（手机竖屏局部视窗 / 平板与矮横屏横向滚动 / 桌面全指板）
   useEffect(() => {
     const check = () => {
       if (typeof window === 'undefined') return;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      setIsMobilePortrait(w < 768 && h >= w);
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
     };
     check();
     window.addEventListener('resize', check);
@@ -121,14 +123,21 @@ export function FretboardSVG({
     };
   }, []);
 
-  // 当题目或聚焦把位变化时，自动平滑将移动端视窗居中到目标把位
+  const layout = useMemo(
+    () => resolveFretboardViewportMode(viewport.width, viewport.height, fretCount, largeDisplay),
+    [viewport.width, viewport.height, fretCount, largeDisplay],
+  );
+  const isMobilePortrait = layout.mode === 'portrait-window';
+  const windowSpan = layout.windowSpan;
+
+  // 当题目或聚焦把位变化时，自动将手机竖屏视窗居中到目标把位
   useEffect(() => {
     if (!focusRange) return;
     const [fMin, fMax] = focusRange;
     const center = Math.round((fMin + fMax) / 2);
     const nextStart = Math.max(0, Math.min(fretCount - windowSpan + 1, center - Math.floor(windowSpan / 2)));
     setWindowStart(nextStart);
-  }, [focusRange?.[0], focusRange?.[1], fretCount]);
+  }, [focusRange?.[0], focusRange?.[1], fretCount, windowSpan]);
 
   const effectiveStart = isMobilePortrait ? Math.max(0, Math.min(Math.max(0, fretCount - windowSpan + 1), windowStart)) : 0;
   const effectiveEnd = isMobilePortrait ? Math.min(fretCount, effectiveStart + windowSpan - 1) : fretCount;
@@ -153,15 +162,13 @@ export function FretboardSVG({
   const successSet = useMemo(() => new Set(successCellKeys), [successCellKeys]);
   const mutedSet = useMemo(() => new Set(mutedStrings), [mutedStrings]);
 
-  // SVG 逻辑坐标系（针对桌面首屏与持琴视距放大）
+  // SVG 逻辑坐标系（针对三态视窗自适应）
   const leftPad = 66;
   const rightPad = 20;
   const topPad = 26;
   const bottomPad = 38;
-  const boardHeight = isMobilePortrait ? 264 : largeDisplay ? 312 : 276;
-  const svgWidth = isMobilePortrait
-    ? 560
-    : Math.max(920, fretCount === 24 ? 1320 : fretCount === 15 ? 1040 : 920);
+  const boardHeight = layout.boardHeight;
+  const svgWidth = layout.svgWidth;
   const boardWidth = svgWidth - leftPad - rightPad;
   const svgHeight = boardHeight + topPad + bottomPad;
 
@@ -169,6 +176,33 @@ export function FretboardSVG({
     () => computeFretBoundaries(effectiveStart, effectiveEnd, boardWidth),
     [effectiveStart, effectiveEnd, boardWidth],
   );
+
+  // 横向滚动模式下，切题或切换把位时自动将目标 focusRange 居中
+  useEffect(() => {
+    if (layout.mode !== 'scrollable-neck' || !focusRange) return;
+    const el = scrollContainerRef.current;
+    if (!el || typeof el.scrollTo !== 'function') return;
+    const targetLeft = computeScrollLeftForRange(
+      fretXs,
+      effectiveStart,
+      focusRange,
+      leftPad,
+      svgWidth,
+      el.scrollWidth,
+      el.clientWidth,
+      leftHanded,
+    );
+    el.scrollTo({ left: targetLeft, behavior: 'smooth' });
+  }, [
+    layout.mode,
+    focusRange?.[0],
+    focusRange?.[1],
+    fretXs,
+    effectiveStart,
+    leftPad,
+    svgWidth,
+    leftHanded,
+  ]);
 
   // 根据左手镜像将视觉列序号映射为实际品号坐标
   const getCellRect = (fret: number) => {
@@ -246,10 +280,14 @@ export function FretboardSVG({
         </div>
       )}
 
-      <div className="w-full overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--fret-frame-bg)] p-2.5 shadow-sm">
+      <div
+        ref={scrollContainerRef}
+        className="w-full overflow-x-auto scroll-smooth rounded-2xl border border-[var(--border-subtle)] bg-[var(--fret-frame-bg)] p-2 shadow-sm sm:p-2.5"
+      >
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="block h-auto w-full"
+          style={layout.minCssWidth !== null ? { minWidth: `${layout.minCssWidth}px` } : undefined}
           role="img"
           aria-label={`吉他指板 ${effectiveStart} 到 ${effectiveEnd} 品`}
         >

@@ -104,7 +104,7 @@ export function App() {
   // 点击外部或按 Esc 关闭偏好弹出层
   useEffect(() => {
     if (!prefsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (prefsRef.current && !prefsRef.current.contains(e.target as Node)) {
         setPrefsOpen(false);
       }
@@ -112,10 +112,10 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPrefsOpen(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [prefsOpen]);
@@ -375,55 +375,62 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* 顶栏：精简 4 块结构 */}
+      {/* 顶栏：移动端单行锁定 / 平板与桌面单行 4 块结构 */}
       <header
-        className="sticky top-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-md"
+        className="adaptive-sticky-header pt-safe z-30 border-b border-[var(--border-subtle)] backdrop-blur-md"
         style={{ backgroundColor: 'var(--bg-header)' }}
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2.5 lg:px-6 lg:py-3">
           {/* 1. 品牌 */}
-          <div className="flex shrink-0 items-center gap-2.5">
-            <img src="/icon.svg" alt="FretForge" className="h-8 w-8 rounded-lg shadow-sm" />
+          <div className="flex shrink-0 items-center gap-2">
+            <img
+              src="/icon.svg"
+              alt="FretForge"
+              className="h-7 w-7 rounded-lg shadow-sm sm:h-8 sm:w-8"
+            />
             <div className="leading-tight">
-              <div className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+              <div className="text-sm font-extrabold tracking-tight text-[var(--text-primary)] sm:text-base">
                 FretForge
               </div>
-              <div className="text-[13px] text-[var(--text-muted)]">吉他指板工坊</div>
+              <div className="hidden text-[12px] text-[var(--text-muted)] lg:block">
+                吉他指板工坊
+              </div>
             </div>
           </div>
 
-          {/* 2. 主导航 */}
+          {/* 2. 主导航（手机端移至底部单行 Tab 栏） */}
           <nav
-            className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+            className="hidden items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 sm:flex"
             aria-label="主导航"
           >
             {(
               [
-                { id: 'explore', label: '探索指板', icon: Compass },
-                { id: 'practice', label: '训练工坊', icon: Target },
-                { id: 'analytics', label: '热力图与设置', icon: BarChart3 },
+                { id: 'explore', label: '探索指板', shortLabel: '探索', icon: Compass },
+                { id: 'practice', label: '训练工坊', shortLabel: '训练', icon: Target },
+                { id: 'analytics', label: '热力图与设置', shortLabel: '热力图', icon: BarChart3 },
               ] as const
-            ).map(({ id, label, icon: Icon }) => (
+            ).map(({ id, label, shortLabel, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id as AppTab)}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-bold transition sm:px-3.5 ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-bold transition md:px-3.5 ${
                   activeTab === id
                     ? 'bg-[var(--accent-primary)] text-white shadow-sm'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{label}</span>
+                <span className="md:hidden">{shortLabel}</span>
+                <span className="hidden md:inline">{label}</span>
               </button>
             ))}
           </nav>
 
           {/* 3. 三档能力快切 + 4. 偏好设置弹层 */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <div
-              className="flex items-center gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+              className="flex items-center gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5 sm:p-1"
               role="group"
               aria-label="能力档位切换"
             >
@@ -432,7 +439,7 @@ export function App() {
                   key={lvl.id}
                   type="button"
                   onClick={() => setProficiencyLevel(lvl.id, true)}
-                  className={`rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
+                  className={`whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 sm:text-[13px] ${
                     settings.proficiencyLevel === lvl.id
                       ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -449,19 +456,36 @@ export function App() {
                 onClick={() => setPrefsOpen((v) => !v)}
                 aria-expanded={prefsOpen}
                 aria-label="打开偏好设置"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm font-semibold transition sm:px-3 sm:py-2 ${
                   prefsOpen
                     ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <SlidersHorizontal className="h-4 w-4" />
-                <span>偏好</span>
+                <span className="hidden md:inline">偏好</span>
               </button>
 
               {prefsOpen && (
-                <div className="absolute right-0 top-full z-40 mt-2 w-80 space-y-4 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-2xl">
-                  <div className="text-sm font-bold text-[var(--text-primary)]">显示与指板偏好</div>
+                <>
+                  <div
+                    className="fixed inset-0 z-40 bg-black/45 sm:hidden"
+                    aria-hidden="true"
+                    onClick={() => setPrefsOpen(false)}
+                  />
+                  <div className="fixed inset-x-3 top-14 z-50 max-h-[80dvh] space-y-4 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 sm:max-h-[82dvh]">
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm font-bold text-[var(--text-primary)]">
+                        显示与指板偏好
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPrefsOpen(false)}
+                        className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:hidden"
+                      >
+                        关闭
+                      </button>
+                    </div>
 
                   {/* 外观主题 */}
                   <div className="space-y-1.5">
@@ -600,7 +624,8 @@ export function App() {
                     </span>
                     <span>{settings.leftHanded ? '左手镜像' : '右手标准'}</span>
                   </button>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -608,7 +633,7 @@ export function App() {
       </header>
 
       {/* 主工作区 */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-2.5 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-5">
         {activeTab === 'explore' && <ExploreView />}
         {activeTab === 'practice' && (
           <PracticeView
@@ -619,8 +644,10 @@ export function App() {
         {activeTab === 'analytics' && <AnalyticsView />}
       </main>
 
-      {/* 底部琴房音频控制条 */}
+      {/* 底部统一导航（手机端）与琴房音频控制条 */}
       <AudioControlDock
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
         micMonitor={micMonitorRef.current}
         audioSnapshot={audioSnapshot}
         onMicToggle={toggleMic}

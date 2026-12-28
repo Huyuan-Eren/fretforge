@@ -517,9 +517,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
         : '尚未积累薄弱记录，将从当前档位基准开始';
 
     return (
-      <div className="space-y-5">
+      <div className="space-y-3.5 sm:space-y-5">
         {/* 紧凑单行档位进度条 */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 shadow-sm">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 shadow-sm sm:px-5 sm:py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${tierMeta.badgeClass}`}>
@@ -538,8 +538,8 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               </button>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="h-2 min-w-[160px] flex-1 overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)]">
+          <div className="mt-3 flex flex-wrap items-center gap-3 sm:gap-4">
+            <div className="h-2 min-w-[100px] flex-1 overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)] sm:min-w-[160px]">
               <div
                 className="h-full rounded-full transition-all"
                 style={{
@@ -1150,7 +1150,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-6 gap-2">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                   {([0, 1, 2, 3, 4, 5] as StringIndex[]).map((s) => (
                     <button
                       key={s}
@@ -1311,33 +1311,33 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
     const accuracyPct = totalAnswered > 0 ? Math.round((correctCount / totalAnswered) * 100) : 0;
     const avgMs = totalAnswered > 0 ? Math.round(totalResponseMs / totalAnswered) : 0;
     return (
-      <section className="mx-auto max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-7 text-center shadow-lg">
+      <section className="mx-auto max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-center shadow-lg sm:p-7">
         <Trophy className="mx-auto h-11 w-11 text-amber-500" />
         <h2 className="mt-3 text-2xl font-extrabold text-[var(--text-primary)]">本轮训练结算</h2>
         <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
           {activeConfig.inputMode === 'mic' ? '持琴麦克风模式' : '无琴点击模式'} · 结果已写入本地记忆库
         </p>
 
-        <div className="mt-6 grid grid-cols-3 gap-4">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4">
-            <div className="text-3xl font-extrabold tabular-nums" style={{ color: 'var(--tone-emerald-text)' }}>
+        <div className="mt-5 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-4">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2.5 sm:p-4">
+            <div className="text-xl font-extrabold tabular-nums sm:text-3xl" style={{ color: 'var(--tone-emerald-text)' }}>
               {accuracyPct}%
             </div>
-            <div className="mt-1 text-[13px] font-medium text-[var(--text-secondary)]">
+            <div className="mt-1 text-xs font-medium text-[var(--text-secondary)] sm:text-[13px]">
               正确率 ({correctCount}/{totalAnswered})
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4">
-            <div className="text-3xl font-extrabold tabular-nums" style={{ color: 'var(--tone-cyan-text)' }}>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2.5 sm:p-4">
+            <div className="text-xl font-extrabold tabular-nums sm:text-3xl" style={{ color: 'var(--tone-cyan-text)' }}>
               {avgMs}ms
             </div>
-            <div className="mt-1 text-[13px] font-medium text-[var(--text-secondary)]">平均反应耗时</div>
+            <div className="mt-1 text-xs font-medium text-[var(--text-secondary)] sm:text-[13px]">平均反应耗时</div>
           </div>
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4">
-            <div className="text-3xl font-extrabold tabular-nums" style={{ color: 'var(--accent-text)' }}>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2.5 sm:p-4">
+            <div className="text-xl font-extrabold tabular-nums sm:text-3xl" style={{ color: 'var(--accent-text)' }}>
               {bestStreak}
             </div>
-            <div className="mt-1 text-[13px] font-medium text-[var(--text-secondary)]">最长连击</div>
+            <div className="mt-1 text-xs font-medium text-[var(--text-secondary)] sm:text-[13px]">最长连击</div>
           </div>
         </div>
 
@@ -1378,11 +1378,11 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
       : `第 ${questionIndex} 题`;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* 顶部进度与操作栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm">
-        <div className="flex flex-wrap items-center gap-4 tabular-nums">
-          <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-0.5 font-bold text-[var(--text-primary)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs sm:gap-3 sm:px-4 sm:py-2.5 sm:text-sm">
+        <div className="flex flex-wrap items-center gap-2.5 tabular-nums sm:gap-4">
+          <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 font-bold text-[var(--text-primary)] sm:px-2.5">
             {progressText}
           </span>
           <span className="font-semibold" style={{ color: 'var(--tone-emerald-text)' }}>
@@ -1403,8 +1403,21 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5 text-[12px]">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <select
+            aria-label="答对停留时间"
+            value={correctDwell}
+            onChange={(e) =>
+              handleChangeCorrectDwell(e.target.value as '1s' | '2.5s' | '4s' | 'manual')
+            }
+            className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 text-xs font-bold text-[var(--text-primary)] outline-none sm:hidden"
+          >
+            <option value="1s">停留 1s</option>
+            <option value="2.5s">停留 2.5s</option>
+            <option value="4s">停留 4s</option>
+            <option value="manual">停留 手动</option>
+          </select>
+          <div className="hidden items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5 text-[12px] sm:flex">
             <span className="px-1.5 font-semibold text-[var(--text-muted)]">答对停留</span>
             {(
               [
@@ -1431,7 +1444,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
           <button
             type="button"
             onClick={() => setHintLevel((lv) => (lv === 0 ? 1 : lv === 1 ? 2 : 0))}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] sm:px-3 sm:py-1.5 sm:text-sm"
           >
             {hintLevel === 0 ? '提示 (1/2)' : hintLevel === 1 ? '进一步提示 (2/2)' : '隐藏提示'}
           </button>
@@ -1439,7 +1452,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
             <button
               type="button"
               onClick={() => setShowInlineTheory((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold transition"
+              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
               style={
                 showInlineTheory
                   ? {
@@ -1454,15 +1467,15 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     }
               }
             >
-              <BookOpen className="h-4 w-4" /> 乐理速解
+              <BookOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 乐理速解
             </button>
           )}
           <button
             type="button"
             onClick={() => handleQuestionResolved(false, question, true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-3 sm:py-1.5 sm:text-sm"
           >
-            <SkipForward className="h-4 w-4" /> 跳过/看答案
+            <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 跳过/看答案
           </button>
           <button
             type="button"
@@ -1476,7 +1489,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                 activeConfig,
               )
             }
-            className="rounded-lg border px-3 py-1.5 text-sm font-semibold"
+            className="rounded-lg border px-2.5 py-1 text-xs font-semibold sm:px-3 sm:py-1.5 sm:text-sm"
             style={{
               backgroundColor: 'var(--tone-rose-bg)',
               borderColor: 'var(--tone-rose-border)',
@@ -1490,7 +1503,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
 
       {/* 题面 HUD */}
       <section
-        className="rounded-2xl border p-5 shadow-sm transition"
+        className="rounded-2xl border p-3.5 shadow-sm transition sm:p-5"
         style={
           feedbackState === 'correct'
             ? {
@@ -1524,12 +1537,12 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
             )}
             <h2
               className={`mt-2 font-extrabold tracking-tight text-[var(--text-primary)] ${
-                isMicHud ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'
+                isMicHud ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-3xl'
               }`}
             >
               {question.promptTitle}
             </h2>
-            <p className="mt-1.5 text-[15px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-sm text-[var(--text-secondary)] sm:mt-1.5 sm:text-[15px]">
               {question.promptSubtitle}
             </p>
           </div>
@@ -1731,13 +1744,13 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
 
       {/* 无琴「认音名」快捷作答键盘 */}
       {question.subMode === 'name-note' && (
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
-          <div className="mb-3 text-center text-sm font-medium text-[var(--text-secondary)]">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
+          <div className="mb-2.5 text-center text-xs font-medium text-[var(--text-secondary)] sm:mb-3 sm:text-sm">
             选择高亮品格对应的音名{activeConfig.onlyNaturalNotes ? '（当前仅考自然音）' : ''}
           </div>
           <div
-            className={`grid gap-2.5 ${
-              activeConfig.onlyNaturalNotes ? 'grid-cols-7' : 'grid-cols-6 sm:grid-cols-12'
+            className={`grid gap-1.5 sm:gap-2.5 ${
+              activeConfig.onlyNaturalNotes ? 'grid-cols-7' : 'grid-cols-4 sm:grid-cols-6 md:grid-cols-12'
             }`}
           >
             {(activeConfig.onlyNaturalNotes
@@ -1752,7 +1765,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                   type="button"
                   disabled={feedbackState !== 'idle'}
                   onClick={() => handlePitchClassGuess(r.pitchClass)}
-                  className="rounded-xl border py-3.5 text-base font-extrabold transition disabled:opacity-55"
+                  className="rounded-xl border py-2.5 text-sm font-extrabold transition disabled:opacity-55 sm:py-3.5 sm:text-base"
                   style={
                     isExpected
                       ? {

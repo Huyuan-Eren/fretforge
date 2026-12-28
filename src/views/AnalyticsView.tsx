@@ -133,10 +133,10 @@ export function AnalyticsView() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-5">
       {tier === 'beginner' && (
         <div
-          className="rounded-2xl border px-5 py-3.5 text-sm leading-relaxed"
+          className="rounded-2xl border px-3.5 py-3 text-sm leading-relaxed sm:px-5 sm:py-3.5"
           style={{
             backgroundColor: 'var(--tone-emerald-bg)',
             borderColor: 'var(--tone-emerald-border)',
@@ -152,7 +152,7 @@ export function AnalyticsView() {
       )}
 
       {/* 全指板热力图 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-[var(--text-primary)]">全指板薄弱热力图</h2>
@@ -230,7 +230,7 @@ export function AnalyticsView() {
       </section>
 
       {/* 12 音程掌握度矩阵 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
         <h3 className="mb-3.5 text-base font-bold text-[var(--text-primary)]">12 音程掌握度矩阵</h3>
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6 lg:grid-cols-12">
           {intervalHeat.map((iv) => (
@@ -271,7 +271,7 @@ export function AnalyticsView() {
 
       {/* 近期训练记录 & 自定义调弦编辑器 */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
           <h3 className="mb-3.5 inline-flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
             <History className="h-4.5 w-4.5" style={{ color: 'var(--tone-cyan-text)' }} /> 最近训练记录
           </h3>
@@ -284,7 +284,7 @@ export function AnalyticsView() {
               {sessions.slice(0, 15).map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-sm tabular-nums"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-2 text-sm tabular-nums sm:px-4 sm:py-2.5"
                 >
                   <div>
                     <span className="font-bold text-[var(--text-primary)]">

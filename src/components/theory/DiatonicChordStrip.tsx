@@ -68,7 +68,7 @@ export function DiatonicChordStrip({
     visiblePresets.find((p) => p.id === selectedPresetId) ?? visiblePresets[0] ?? null;
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
       {/* 顶栏：标题、母调映射提示、三/七切换与进行轮播控制 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +129,7 @@ export function DiatonicChordStrip({
                 aria-label="选择常用和弦进行"
                 value={activePreset?.id ?? ''}
                 onChange={(e) => onSelectPreset(e.target.value)}
-                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[13px] font-semibold text-[var(--text-primary)] outline-none"
+                className="h-8 max-w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[13px] font-semibold text-[var(--text-primary)] outline-none"
               >
                 {visiblePresets.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -226,8 +226,8 @@ export function DiatonicChordStrip({
         </div>
       )}
 
-      {/* 7 格顺阶和弦卡片 */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      {/* 7 格顺阶和弦卡片（手机端单行横向吸附滑动，平板/桌面网格） */}
+      <div className="no-scrollbar mt-2.5 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:mt-3 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 lg:grid-cols-7">
         {context.chords.map((entry) => {
           const isActive = activeDegree === entry.degreeIndex;
           const funcStyle = FUNC_STYLE[entry.harmonicFunction];
@@ -239,7 +239,7 @@ export function DiatonicChordStrip({
               type="button"
               onClick={() => onSelectDegree(entry.degreeIndex)}
               aria-pressed={isActive}
-              className={`group flex flex-col justify-between rounded-xl border p-2.5 text-left transition ${
+              className={`group flex min-w-[6.75rem] shrink-0 snap-start flex-col justify-between rounded-xl border p-2.5 text-left transition sm:min-w-0 ${
                 isActive
                   ? 'ring-2 ring-[var(--accent-primary)]/40'
                   : isBeginnerMuted
