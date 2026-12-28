@@ -84,6 +84,13 @@ interface AppStoreState {
   metronomeRunning: boolean;
   metronomeBeat: number;
   lastMetronomeAccent: boolean;
+  /** 以下 UI 折叠与专注态仅当前会话生效，刷新自动恢复展开 */
+  headerCollapsed: boolean;
+  dockCollapsed: boolean;
+  focusMode: boolean;
+  focusOverrides: Record<string, boolean>;
+  focusRestoreSnapshot: { headerCollapsed: boolean; dockCollapsed: boolean } | null;
+  orientationHint: string | null;
 
   hydrate: () => Promise<void>;
   setActiveTab: (tab: AppTab) => void;
@@ -105,6 +112,11 @@ interface AppStoreState {
 
   setLiveMic: (patch: Partial<LiveMicState>) => void;
   setMetronomeState: (running: boolean, beat?: number, isAccent?: boolean) => void;
+  setCardCollapsed: (cardId: string, collapsed: boolean) => void;
+  setHeaderCollapsed: (collapsed: boolean) => void;
+  setDockCollapsed: (collapsed: boolean) => void;
+  setFocusMode: (enabled: boolean) => void;
+  setOrientationHint: (msg: string | null) => void;
 }
 
 export const useAppStore = create<AppStoreState>((set, get) => ({
@@ -139,6 +151,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   metronomeRunning: false,
   metronomeBeat: -1,
   lastMetronomeAccent: false,
+  headerCollapsed: false,
+  dockCollapsed: false,
+  focusMode: false,
+  focusOverrides: {},
+  focusRestoreSnapshot: null,
+  orientationHint: null,
 
   hydrate: async () => {
     const loaded = await loadPersistedState();
@@ -281,4 +299,47 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       metronomeBeat: beat !== undefined ? beat : state.metronomeBeat,
       lastMetronomeAccent: isAccent !== undefined ? isAccent : state.lastMetronomeAccent,
     })),
+
+  setCardCollapsed: (cardId, collapsed) => {
+    if (get().focusMode) {
+      set((state) => ({
+        focusOverrides: { ...state.focusOverrides, [cardId]: collapsed },
+      }));
+      return;
+    }
+    const nextCards = { ...get().settings.collapsedCards, [cardId]: collapsed };
+    get().updateSettings({ collapsedCards: nextCards });
+  },
+
+  setHeaderCollapsed: (collapsed) => set({ headerCollapsed: collapsed }),
+
+  setDockCollapsed: (collapsed) => set({ dockCollapsed: collapsed }),
+
+  setFocusMode: (enabled) => {
+    const state = get();
+    if (enabled) {
+      if (state.focusMode) return;
+      set({
+        focusMode: true,
+        focusRestoreSnapshot: {
+          headerCollapsed: state.headerCollapsed,
+          dockCollapsed: state.dockCollapsed,
+        },
+        headerCollapsed: true,
+        dockCollapsed: true,
+        focusOverrides: {},
+      });
+    } else {
+      const snap = state.focusRestoreSnapshot;
+      set({
+        focusMode: false,
+        headerCollapsed: snap?.headerCollapsed ?? false,
+        dockCollapsed: snap?.dockCollapsed ?? false,
+        focusOverrides: {},
+        focusRestoreSnapshot: null,
+      });
+    }
+  },
+
+  setOrientationHint: (msg) => set({ orientationHint: msg }),
 }));

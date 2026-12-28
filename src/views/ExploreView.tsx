@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Volume2, Layers, Info, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
+import { Volume2, Layers, Info } from 'lucide-react';
 import { FretboardSVG, type FretboardMarker } from '../components/fretboard/FretboardSVG';
+import { RotatedFretboardModal } from '../components/fretboard/RotatedFretboardModal';
+import { CardCollapseButton, useCardCollapsed } from '../components/ui/CollapsibleCard';
+import { applyMobileOrientation } from '../core/ui/orientation';
+import type { MobileOrientationMode } from '../core/training/types';
 import { DiatonicChordStrip } from '../components/theory/DiatonicChordStrip';
 import { ConceptBadge, TheoryGuideCard } from '../components/theory/TheoryGuideCard';
 import {
@@ -115,13 +119,29 @@ function LegendItemWithTooltip({
 
 export function ExploreView() {
   const settings = useAppStore((s) => s.settings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const setOrientationHint = useAppStore((s) => s.setOrientationHint);
   const explore = useAppStore((s) => s.explore);
   const updateExplore = useAppStore((s) => s.updateExplore);
   const getCurrentTuning = useAppStore((s) => s.getCurrentTuning);
 
   const tuning = getCurrentTuning();
   const tier = settings.proficiencyLevel;
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const { collapsed: filtersCollapsed, toggle: toggleFilters } = useCardCollapsed(
+    'explore-filters',
+    typeof window !== 'undefined' && window.innerWidth < 640,
+    true,
+  );
+  const [rotatedOpen, setRotatedOpen] = useState(false);
+
+  const handleChangeOrientation = useCallback(
+    async (mode: MobileOrientationMode) => {
+      updateSettings({ mobileOrientation: mode });
+      const res = await applyMobileOrientation(mode);
+      setOrientationHint(res.notice ?? null);
+    },
+    [setOrientationHint, updateSettings],
+  );
   const availableRoots = useMemo(() => getRootsForTier(tier), [tier]);
   const availableScales = useMemo(() => getScalesForTier(tier), [tier]);
   const availableChords = useMemo(() => getChordsForTier(tier), [tier]);
@@ -603,13 +623,12 @@ export function ExploreView() {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      {/* 1. 精简核心控制区（手机端默认收拢为摘要胶囊，首屏直出大指板） */}
+      {/* 1. 精简核心控制区（全尺寸支持收起，收起后保留单行摘要胶囊） */}
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
-        {/* 手机端摘要与展开条 */}
-        <div className="flex items-center justify-between gap-2 sm:hidden">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setMobileFiltersOpen((v) => !v)}
+            onClick={toggleFilters}
             className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-left"
           >
             <span className="truncate text-sm font-extrabold text-[var(--text-primary)]">
@@ -637,38 +656,29 @@ export function ExploreView() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handlePlayScale}
-              aria-label="试听音阶"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-            >
-              <Volume2 className="h-4 w-4" style={{ color: 'var(--accent-text)' }} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen((v) => !v)}
-              aria-expanded={mobileFiltersOpen}
-              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition ${
-                mobileFiltersOpen
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>{mobileFiltersOpen ? '收起' : '筛选'}</span>
-              {mobileFiltersOpen ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
+            {filtersCollapsed && (
+              <button
+                type="button"
+                onClick={handlePlayScale}
+                aria-label="试听音阶"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                <Volume2 className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} />
+                <span className="hidden sm:inline">试听</span>
+              </button>
+            )}
+            <CardCollapseButton
+              collapsed={filtersCollapsed}
+              onToggle={toggleFilters}
+              labelCollapsed="展开筛选"
+              labelExpanded="收起筛选"
+            />
           </div>
         </div>
 
-        {/* 手机端折叠态下仍保留 CAGED/3NPS 一键切把位条 */}
-        {!mobileFiltersOpen && explore.systemMode === 'caged' && (
-          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto sm:hidden">
+        {/* 折叠态下保留 CAGED/3NPS 一键切把位条 */}
+        {filtersCollapsed && explore.systemMode === 'caged' && (
+          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto">
             {(['ALL', 'C', 'A', 'G', 'E', 'D'] as const).map((shape) => (
               <button
                 key={shape}
@@ -691,8 +701,8 @@ export function ExploreView() {
           </div>
         )}
 
-        {!mobileFiltersOpen && explore.systemMode === '3nps' && (
-          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto sm:hidden">
+        {filtersCollapsed && explore.systemMode === '3nps' && (
+          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto">
             {npsResult.patterns.map((pat, idx) => (
               <button
                 key={pat.index}
@@ -717,7 +727,8 @@ export function ExploreView() {
           </div>
         )}
 
-        <div className={mobileFiltersOpen ? 'mt-3 block' : 'hidden sm:block'}>
+        {!filtersCollapsed && (
+        <div className="mt-3">
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-12">
           {/* 调性根音 */}
           <div className="lg:col-span-2">
@@ -1034,6 +1045,7 @@ export function ExploreView() {
           </div>
         )}
         </div>
+        )}
       </section>
 
       {/* 2. 主指板（绝对 C 位） */}
@@ -1048,6 +1060,10 @@ export function ExploreView() {
           focusRange={focusRange}
           mutedStrings={explore.overlayChordEnabled ? activeVoicing?.mutedStrings : undefined}
           largeDisplay={settings.fontScale === 'large'}
+          orientationMode={settings.mobileOrientation}
+          showOrientationControls
+          onChangeOrientationMode={(mode) => void handleChangeOrientation(mode)}
+          onOpenRotatedOverlay={() => setRotatedOpen(true)}
           onCellClick={handleFretClick}
         />
 
@@ -1174,6 +1190,59 @@ export function ExploreView() {
         }}
         onSelectScale={(sid) => updateExplore({ scaleId: sid, selectedNpsIndex: 1 })}
       />
+
+      <RotatedFretboardModal
+        open={rotatedOpen}
+        onClose={() => setRotatedOpen(false)}
+        title={`${rootSpec.label} ${scaleDef.name}${
+          chordActive
+            ? ` · ${activeDiatonicEntry ? activeDiatonicEntry.chordLabel : `${activeChordRootSpec.label}${chordDef.symbol}`}`
+            : ''
+        }`}
+        subtitle={activeSystemInfo.label || undefined}
+        headerActions={
+          <>
+            <button
+              type="button"
+              onClick={handlePlayScale}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <Volume2 className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} />
+              <span>音阶</span>
+            </button>
+            {explore.overlayChordEnabled && (
+              <button
+                type="button"
+                onClick={() => handlePlayChord(true)}
+                className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--tone-emerald-bg)',
+                  borderColor: 'var(--tone-emerald-border)',
+                  color: 'var(--tone-emerald-text)',
+                }}
+              >
+                扫弦
+              </button>
+            )}
+          </>
+        }
+      >
+        {(sv) => (
+          <FretboardSVG
+            tuning={tuning}
+            fretCount={settings.fretCount}
+            leftHanded={settings.leftHanded}
+            woodTheme={settings.woodTheme}
+            markers={markers}
+            highlightRange={highlightRange}
+            focusRange={focusRange}
+            mutedStrings={explore.overlayChordEnabled ? activeVoicing?.mutedStrings : undefined}
+            largeDisplay={settings.fontScale === 'large'}
+            stageViewport={sv}
+            onCellClick={handleFretClick}
+          />
+        )}
+      </RotatedFretboardModal>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import type { MobileOrientationMode } from '../../core/training/types';
+
 export type FretboardViewportMode = 'portrait-window' | 'scrollable-neck' | 'full-fit';
 
 export interface FretboardLayoutMetrics {
@@ -14,6 +16,7 @@ const HORIZONTAL_PADDING_PX = 86;
 
 /**
  * 解析三态指板视窗布局：
+ * - 移动端/平板视口下支持显式 orientationMode（auto / portrait / landscape）覆盖
  * - 手机竖屏（<640px 且竖向）：6 品大触控局部视窗 + 把位快跳
  * - 平板竖屏 / 手机横屏 / 窄屏 24 品：最小可读品宽 + 横向平滑滚动
  * - 平板横屏 / 桌面宽屏：全指板一屏总览
@@ -23,9 +26,36 @@ export function resolveFretboardViewportMode(
   viewportHeight: number,
   fretCount: number,
   largeDisplay: boolean,
+  orientationMode: MobileOrientationMode = 'auto',
 ): FretboardLayoutMetrics {
   const safeW = Math.max(320, viewportWidth);
   const safeH = Math.max(280, viewportHeight);
+  const baseSvgWidth = Math.max(920, fretCount === 24 ? 1320 : fretCount === 15 ? 1040 : 920);
+  const minReadableWidth = HORIZONTAL_PADDING_PX + (fretCount + 1) * MIN_READABLE_FRET_PX;
+  const isTouchSizedViewport = safeW < 1024 || safeH < 640;
+
+  if (isTouchSizedViewport && orientationMode === 'portrait') {
+    return {
+      mode: 'portrait-window',
+      isShortLandscape: false,
+      windowSpan: 6,
+      svgWidth: 560,
+      boardHeight: 256,
+      minCssWidth: null,
+    };
+  }
+
+  if (isTouchSizedViewport && orientationMode === 'landscape') {
+    return {
+      mode: 'scrollable-neck',
+      isShortLandscape: true,
+      windowSpan: fretCount + 1,
+      svgWidth: baseSvgWidth,
+      boardHeight: 224,
+      minCssWidth: minReadableWidth,
+    };
+  }
+
   const isPhonePortrait = safeW < 640 && safeH >= safeW;
   const isShortLandscape = safeH <= 500 && safeW > safeH;
 
@@ -40,8 +70,6 @@ export function resolveFretboardViewportMode(
     };
   }
 
-  const baseSvgWidth = Math.max(920, fretCount === 24 ? 1320 : fretCount === 15 ? 1040 : 920);
-  const minReadableWidth = HORIZONTAL_PADDING_PX + (fretCount + 1) * MIN_READABLE_FRET_PX;
   const needsScroll = isShortLandscape || safeW < 1024 || (fretCount === 24 && safeW < 1200);
   const boardHeight = isShortLandscape ? 224 : largeDisplay ? 312 : 276;
 

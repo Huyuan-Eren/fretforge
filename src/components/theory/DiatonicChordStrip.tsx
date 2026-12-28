@@ -1,4 +1,5 @@
 import { Play, Square, Sparkles } from 'lucide-react';
+import { CardCollapseButton, useCardCollapsed } from '../ui/CollapsibleCard';
 import { ConceptBadge } from './TheoryGuideCard';
 import { isTierUnlocked } from '../../core/music/proficiency';
 import type {
@@ -62,6 +63,10 @@ export function DiatonicChordStrip({
   onChangeBeatsPerChord,
   onTogglePlayProgression,
 }: DiatonicChordStripProps) {
+  const { collapsed, toggle: toggleCollapsed } = useCardCollapsed('explore-diatonic', false, true);
+  const activeEntry =
+    activeDegree !== null ? context.chords.find((c) => c.degreeIndex === activeDegree) ?? null : null;
+
   const unlockedPresets = presets.filter((p) => isTierUnlocked(p.minTier, tier));
   const visiblePresets = unlockedPresets.length > 0 ? unlockedPresets : presets;
   const activePreset =
@@ -69,7 +74,7 @@ export function DiatonicChordStrip({
 
   return (
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
-      {/* 顶栏：标题、母调映射提示、三/七切换与进行轮播控制 */}
+      {/* 顶栏：标题、母调映射提示、三/七切换、进行轮播控制与收起 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[15px] font-bold text-[var(--text-primary)]">调内顺阶和弦</h2>
@@ -83,8 +88,32 @@ export function DiatonicChordStrip({
           >
             {context.keyRootSpec.label} {context.sourceScale.name}
           </span>
-          <ConceptBadge conceptKey="diatonic" />
-          {context.isMappedFromParent && context.mappingNotice && (
+          {collapsed && activeEntry && (
+            <span
+              className="rounded-lg border px-2 py-0.5 font-mono text-[12px] font-bold"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--accent-border)',
+                color: 'var(--accent-text)',
+              }}
+            >
+              {activeEntry.roman} · {activeEntry.chordLabel}
+            </span>
+          )}
+          {collapsed && isPlayingProgression && (
+            <span
+              className="rounded-lg border px-2 py-0.5 text-[12px] font-bold"
+              style={{
+                backgroundColor: 'var(--tone-emerald-bg)',
+                borderColor: 'var(--tone-emerald-border)',
+                color: 'var(--tone-emerald-text)',
+              }}
+            >
+              轮播中 ({bpm} BPM)
+            </span>
+          )}
+          {!collapsed && <ConceptBadge conceptKey="diatonic" />}
+          {!collapsed && context.isMappedFromParent && context.mappingNotice && (
             <span
               className="rounded-lg border px-2 py-0.5 text-[12px] font-semibold"
               style={{
@@ -99,7 +128,7 @@ export function DiatonicChordStrip({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {tier !== 'beginner' && (
+          {!collapsed && tier !== 'beginner' && (
             <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
               {(
                 [
@@ -123,7 +152,7 @@ export function DiatonicChordStrip({
             </div>
           )}
 
-          {visiblePresets.length > 0 && (
+          {!collapsed && visiblePresets.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
               <select
                 aria-label="选择常用和弦进行"
@@ -187,11 +216,12 @@ export function DiatonicChordStrip({
               </button>
             </div>
           )}
+          <CardCollapseButton collapsed={collapsed} onToggle={toggleCollapsed} />
         </div>
       </div>
 
       {/* 进行路径预览条 */}
-      {activePreset && (
+      {!collapsed && activePreset && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
           <span className="font-semibold text-[var(--text-muted)]">进行路径：</span>
           {activePreset.degrees.map((degIdx, stepIdx) => {
@@ -227,6 +257,7 @@ export function DiatonicChordStrip({
       )}
 
       {/* 7 格顺阶和弦卡片（手机端单行横向吸附滑动，平板/桌面网格） */}
+      {!collapsed && (
       <div className="no-scrollbar mt-2.5 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:mt-3 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 lg:grid-cols-7">
         {context.chords.map((entry) => {
           const isActive = activeDegree === entry.degreeIndex;
@@ -340,6 +371,7 @@ export function DiatonicChordStrip({
           );
         })}
       </div>
+      )}
     </section>
   );
 }

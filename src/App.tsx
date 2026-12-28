@@ -8,6 +8,12 @@ import {
   Sun,
   Moon,
   Type,
+  ChevronUp,
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  Smartphone,
+  X,
 } from 'lucide-react';
 import { AudioControlDock } from './components/audio/AudioControlDock';
 import { OnboardingModal } from './components/onboarding/OnboardingModal';
@@ -28,6 +34,8 @@ import {
 import { MicPitchMonitor } from './core/audio/micInput';
 import type { StabilizedNoteEvent } from './core/audio/yinPitch';
 import { PROFICIENCY_LEVELS } from './core/music/proficiency';
+import { applyMobileOrientation } from './core/ui/orientation';
+import type { MobileOrientationMode } from './core/training/types';
 import { useAppStore, type AppTab } from './store/useAppStore';
 
 export function App() {
@@ -41,9 +49,16 @@ export function App() {
   const hydrate = useAppStore((s) => s.hydrate);
   const liveMic = useAppStore((s) => s.liveMic);
   const setLiveMic = useAppStore((s) => s.setLiveMic);
+  const headerCollapsed = useAppStore((s) => s.headerCollapsed);
+  const setHeaderCollapsed = useAppStore((s) => s.setHeaderCollapsed);
+  const focusMode = useAppStore((s) => s.focusMode);
+  const setFocusMode = useAppStore((s) => s.setFocusMode);
+  const orientationHint = useAppStore((s) => s.orientationHint);
+  const setOrientationHint = useAppStore((s) => s.setOrientationHint);
 
   const [prefsOpen, setPrefsOpen] = useState(false);
   const prefsRef = useRef<HTMLDivElement | null>(null);
+  const orientationHintTimerRef = useRef<number | null>(null);
   const [audioSnapshot, setAudioSnapshot] = useState<AudioDeviceSnapshot>(
     EMPTY_AUDIO_DEVICE_SNAPSHOT,
   );
@@ -373,9 +388,92 @@ export function App() {
 
   const allTunings = getAllTunings();
 
+  const handleSelectOrientation = useCallback(
+    async (mode: MobileOrientationMode) => {
+      updateSettings({ mobileOrientation: mode });
+      const res = await applyMobileOrientation(mode);
+      if (orientationHintTimerRef.current !== null) {
+        window.clearTimeout(orientationHintTimerRef.current);
+        orientationHintTimerRef.current = null;
+      }
+      if (res.notice) {
+        setOrientationHint(res.notice);
+        orientationHintTimerRef.current = window.setTimeout(() => {
+          setOrientationHint(null);
+          orientationHintTimerRef.current = null;
+        }, 5500);
+      } else {
+        setOrientationHint(null);
+      }
+    },
+    [setOrientationHint, updateSettings],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (orientationHintTimerRef.current !== null) {
+        window.clearTimeout(orientationHintTimerRef.current);
+      }
+    };
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* 顶栏：移动端单行锁定 / 平板与桌面单行 4 块结构 */}
+      {/* 顶栏收起态：右上角半透明随屏悬浮还原胶囊 */}
+      {headerCollapsed && (
+        <div className="pt-safe fixed right-2.5 top-2.5 z-40 flex items-center gap-1.5">
+          {focusMode && (
+            <button
+              type="button"
+              onClick={() => setFocusMode(false)}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] px-3 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md transition hover:opacity-95"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent-text)',
+              }}
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              <span>退出专注</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setHeaderCollapsed(false)}
+            aria-label="展开顶栏"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md transition hover:border-[var(--accent-border)]"
+            style={{ backgroundColor: 'var(--bg-header)' }}
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+            <span>展开顶栏</span>
+          </button>
+        </div>
+      )}
+
+      {/* 方向切换轻量提示条 */}
+      {orientationHint && (
+        <div
+          role="status"
+          className="fixed inset-x-3 top-14 z-40 mx-auto flex max-w-lg items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium shadow-xl backdrop-blur-md"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--tone-amber-border)',
+            color: 'var(--tone-amber-text)',
+          }}
+        >
+          <span>{orientationHint}</span>
+          <button
+            type="button"
+            onClick={() => setOrientationHint(null)}
+            aria-label="关闭方向提示"
+            className="shrink-0 rounded p-0.5 opacity-80 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* 顶栏：永久随屏跟随，支持一键专注与单独收起 */}
+      {!headerCollapsed && (
       <header
         className="adaptive-sticky-header pt-safe z-30 border-b border-[var(--border-subtle)] backdrop-blur-md"
         style={{ backgroundColor: 'var(--bg-header)' }}
@@ -624,13 +722,67 @@ export function App() {
                     </span>
                     <span>{settings.leftHanded ? '左手镜像' : '右手标准'}</span>
                   </button>
+
+                  {/* 移动端横/竖屏模式 */}
+                  <div className="space-y-1.5 lg:hidden">
+                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
+                      <Smartphone className="h-3.5 w-3.5" /> 移动端屏幕方向
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
+                      {(
+                        [
+                          { id: 'auto', label: '自动' },
+                          { id: 'portrait', label: '竖屏' },
+                          { id: 'landscape', label: '横屏' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => void handleSelectOrientation(opt.id)}
+                          className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                            settings.mobileOrientation === opt.id
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                      Android 支持全屏锁横屏；iOS 可配合指板上方「90°横屏」浮层使用。
+                    </p>
+                  </div>
                   </div>
                 </>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setFocusMode(true)}
+              title="专注指板（一键收起顶底栏与周边卡片）"
+              aria-label="进入专注指板模式"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] sm:px-2.5 sm:py-2"
+            >
+              <Maximize2 className="h-4 w-4" />
+              <span className="hidden xl:inline">专注</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHeaderCollapsed(true)}
+              title="收起顶栏"
+              aria-label="收起顶栏"
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:p-2"
+            >
+              <ChevronUp className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </header>
+      )}
 
       {/* 主工作区 */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-2.5 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-5">

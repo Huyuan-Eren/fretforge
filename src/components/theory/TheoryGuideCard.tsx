@@ -20,6 +20,7 @@ import type {
   ScaleId,
 } from '../../core/music/types';
 import { playArpeggio, playChordStrum } from '../../core/audio/karplusStrong';
+import { useCardCollapsed } from '../ui/CollapsibleCard';
 
 export interface TheoryGuideCardProps {
   mode: 'chord' | 'scale';
@@ -60,19 +61,33 @@ export function TheoryGuideCard({
   const showSwitchChord = Boolean(
     onSelectChord && effectiveChordRoot.pitchClass === rootSpec.pitchClass,
   );
-  const [expanded, setExpanded] = useState<boolean>(
+  const [localExpanded, setLocalExpanded] = useState<boolean>(
     defaultExpanded !== undefined ? defaultExpanded : proficiencyLevel !== 'advanced',
   );
+  const { collapsed: storeCollapsed, toggle: toggleStoreCollapsed } = useCardCollapsed(
+    'explore-theory',
+    defaultExpanded !== undefined ? !defaultExpanded : proficiencyLevel === 'advanced',
+    true,
+  );
+  const expanded = compact ? localExpanded : !storeCollapsed;
+  const toggleExpanded = () => {
+    if (compact) {
+      setLocalExpanded((v) => !v);
+    } else {
+      toggleStoreCollapsed();
+    }
+  };
   const [comparedChordId, setComparedChordId] = useState<ChordId | null>(null);
   const [comparedScaleId, setComparedScaleId] = useState<ScaleId | null>(null);
 
   useEffect(() => {
+    if (!compact) return;
     if (defaultExpanded !== undefined) {
-      setExpanded(defaultExpanded);
+      setLocalExpanded(defaultExpanded);
     } else {
-      setExpanded(proficiencyLevel !== 'advanced');
+      setLocalExpanded(proficiencyLevel !== 'advanced');
     }
-  }, [proficiencyLevel, defaultExpanded]);
+  }, [compact, proficiencyLevel, defaultExpanded]);
 
   useEffect(() => {
     setComparedChordId(null);
@@ -132,7 +147,8 @@ export function TheoryGuideCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setExpanded((v) => !v)}
+          onClick={toggleExpanded}
+          aria-expanded={expanded}
           className="flex flex-1 flex-wrap items-center gap-2.5 text-left"
         >
           <BookOpen className="h-5 w-5 shrink-0" style={{ color: 'var(--tone-cyan-text)' }} />

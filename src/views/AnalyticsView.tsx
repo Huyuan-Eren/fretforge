@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Upload, Trash2, Plus, Volume2, Zap, History, ChevronDown, ChevronUp } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Download, Upload, Trash2, Plus, Volume2, Zap, History } from 'lucide-react';
 import { FretboardSVG, type FretboardCellHeat } from '../components/fretboard/FretboardSVG';
+import { RotatedFretboardModal } from '../components/fretboard/RotatedFretboardModal';
+import { CardCollapseButton, useCardCollapsed } from '../components/ui/CollapsibleCard';
+import { applyMobileOrientation } from '../core/ui/orientation';
 import { formatMidiNoteName } from '../core/music/notes';
 import { createCustomTuning, getTuningSummary } from '../core/music/tunings';
 import type { FretPosition, StringIndex } from '../core/music/types';
+import type { MobileOrientationMode } from '../core/training/types';
 import { playPluckedNote } from '../core/audio/karplusStrong';
 import {
   buildFretboardHeatmap,
@@ -25,6 +29,7 @@ export function AnalyticsView() {
   const addCustomTuning = useAppStore((s) => s.addCustomTuning);
   const removeCustomTuning = useAppStore((s) => s.removeCustomTuning);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const setOrientationHint = useAppStore((s) => s.setOrientationHint);
   const updateDrillConfig = useAppStore((s) => s.updateDrillConfig);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const resetPracticeData = useAppStore((s) => s.resetPracticeData);
@@ -37,11 +42,20 @@ export function AnalyticsView() {
   const [selectedCell, setSelectedCell] = useState<{ stringIndex: StringIndex; fret: number } | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [tuningEditorOpen, setTuningEditorOpen] = useState(tier !== 'beginner');
+  const [rotatedOpen, setRotatedOpen] = useState(false);
 
-  useEffect(() => {
-    setTuningEditorOpen(tier !== 'beginner');
-  }, [tier]);
+  const beginnerTipCard = useCardCollapsed('analytics-beginner-tip', false, true);
+  const heatmapCard = useCardCollapsed('analytics-heatmap', false, false);
+  const intervalsCard = useCardCollapsed('analytics-intervals', false, true);
+  const sessionsCard = useCardCollapsed('analytics-sessions', false, true);
+  const tuningCard = useCardCollapsed('analytics-tuning', tier === 'beginner', true);
+  const backupCard = useCardCollapsed('analytics-backup', false, true);
+
+  const handleChangeOrientation = async (mode: MobileOrientationMode) => {
+    updateSettings({ mobileOrientation: mode });
+    const res = await applyMobileOrientation(mode);
+    setOrientationHint(res.notice ?? null);
+  };
 
   const [newTuningName, setNewTuningName] = useState('');
   const [draftMidis, setDraftMidis] = useState<[number, number, number, number, number, number]>([
@@ -136,31 +150,45 @@ export function AnalyticsView() {
     <div className="space-y-3.5 sm:space-y-5">
       {tier === 'beginner' && (
         <div
-          className="rounded-2xl border px-3.5 py-3 text-sm leading-relaxed sm:px-5 sm:py-3.5"
+          className="rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:px-5 sm:py-3"
           style={{
             backgroundColor: 'var(--tone-emerald-bg)',
             borderColor: 'var(--tone-emerald-border)',
             color: 'var(--text-primary)',
           }}
         >
-          <strong style={{ color: 'var(--tone-emerald-text)' }}>新手读图提示：</strong>
-          去「训练工坊」完成几轮练习后，这里会自动亮起颜色——
-          <strong style={{ color: 'var(--tone-emerald-text)' }}> 绿色</strong>代表已熟记，
-          <strong style={{ color: 'var(--tone-amber-text)' }}> 黄色</strong>代表还需巩固，
-          <strong style={{ color: 'var(--tone-rose-text)' }}> 红色</strong>代表容易错或反应慢。
+          <div className="flex items-center justify-between gap-2">
+            <strong style={{ color: 'var(--tone-emerald-text)' }}>新手读图提示</strong>
+            <CardCollapseButton
+              collapsed={beginnerTipCard.collapsed}
+              onToggle={beginnerTipCard.toggle}
+            />
+          </div>
+          {!beginnerTipCard.collapsed && (
+            <p className="mt-1">
+              去「训练工坊」完成几轮练习后，这里会自动亮起颜色——
+              <strong style={{ color: 'var(--tone-emerald-text)' }}> 绿色</strong>代表已熟记，
+              <strong style={{ color: 'var(--tone-amber-text)' }}> 黄色</strong>代表还需巩固，
+              <strong style={{ color: 'var(--tone-rose-text)' }}> 红色</strong>代表容易错或反应慢。
+            </p>
+          )}
         </div>
       )}
 
       {/* 全指板热力图 */}
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-[var(--text-primary)]">全指板薄弱热力图</h2>
-            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-              红色为高频错误 / 慢反应盲区，绿色为已掌握；点击任意格查看详细统计
-            </p>
+            {!heatmapCard.collapsed && (
+              <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+                红色为高频错误 / 慢反应盲区，绿色为已掌握；点击任意格查看详细统计
+              </p>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {!heatmapCard.collapsed && (
+            <>
             <div className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 text-sm">
               <button
                 type="button"
@@ -199,9 +227,14 @@ export function AnalyticsView() {
                 <Zap className="h-4 w-4" /> 专攻红色盲区
               </button>
             )}
+            </>
+            )}
+            <CardCollapseButton collapsed={heatmapCard.collapsed} onToggle={heatmapCard.toggle} />
           </div>
         </div>
 
+        {!heatmapCard.collapsed && (
+        <div className="mt-4">
         <FretboardSVG
           tuning={tuning}
           fretCount={settings.fretCount}
@@ -209,6 +242,10 @@ export function AnalyticsView() {
           woodTheme={settings.woodTheme}
           heatmapCells={heatOverlay}
           largeDisplay={settings.fontScale === 'large'}
+          orientationMode={settings.mobileOrientation}
+          showOrientationControls
+          onChangeOrientationMode={(mode) => void handleChangeOrientation(mode)}
+          onOpenRotatedOverlay={() => setRotatedOpen(true)}
           onCellClick={handleCellClick}
         />
 
@@ -227,12 +264,21 @@ export function AnalyticsView() {
             </span>
           </div>
         )}
+        </div>
+        )}
       </section>
 
       {/* 12 音程掌握度矩阵 */}
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
-        <h3 className="mb-3.5 text-base font-bold text-[var(--text-primary)]">12 音程掌握度矩阵</h3>
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6 lg:grid-cols-12">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-bold text-[var(--text-primary)]">12 音程掌握度矩阵</h3>
+          <CardCollapseButton
+            collapsed={intervalsCard.collapsed}
+            onToggle={intervalsCard.toggle}
+          />
+        </div>
+        {!intervalsCard.collapsed && (
+        <div className="mt-3.5 grid grid-cols-3 gap-2.5 sm:grid-cols-6 lg:grid-cols-12">
           {intervalHeat.map((iv) => (
             <div
               key={iv.semitones}
@@ -267,14 +313,23 @@ export function AnalyticsView() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* 近期训练记录 & 自定义调弦编辑器 */}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
-          <h3 className="mb-3.5 inline-flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
-            <History className="h-4.5 w-4.5" style={{ color: 'var(--tone-cyan-text)' }} /> 最近训练记录
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="inline-flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+              <History className="h-4.5 w-4.5" style={{ color: 'var(--tone-cyan-text)' }} /> 最近训练记录
+            </h3>
+            <CardCollapseButton
+              collapsed={sessionsCard.collapsed}
+              onToggle={sessionsCard.toggle}
+            />
+          </div>
+          {!sessionsCard.collapsed && (
+          <div className="mt-3.5">
           {sessions.length === 0 ? (
             <p className="py-8 text-center text-sm text-[var(--text-muted)]">
               暂无训练记录，去「训练工坊」完成第一轮。
@@ -318,15 +373,13 @@ export function AnalyticsView() {
               ))}
             </div>
           )}
+          </div>
+          )}
         </section>
 
         {/* 自定义调弦编辑器 */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setTuningEditorOpen((v) => !v)}
-            className="flex w-full items-center justify-between text-left"
-          >
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[var(--text-primary)]">
               自定义调弦预设编辑器
               {tier === 'beginner' && (
@@ -335,14 +388,10 @@ export function AnalyticsView() {
                 </span>
               )}
             </h3>
-            {tuningEditorOpen ? (
-              <ChevronUp className="h-5 w-5 text-[var(--text-muted)]" />
-            ) : (
-              <ChevronDown className="h-5 w-5 text-[var(--text-muted)]" />
-            )}
-          </button>
+            <CardCollapseButton collapsed={tuningCard.collapsed} onToggle={tuningCard.toggle} />
+          </div>
 
-          {tuningEditorOpen && (
+          {!tuningCard.collapsed && (
             <div className="mt-4">
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {([5, 4, 3, 2, 1, 0] as StringIndex[]).map((sIdx) => {
@@ -462,14 +511,17 @@ export function AnalyticsView() {
       </div>
 
       {/* 本地数据备份与恢复 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-bold text-[var(--text-primary)]">本地数据备份与重置</h3>
-            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-              全部训练进度与自定义调弦保存在浏览器本地 IndexedDB，支持离线与 JSON 迁移
-            </p>
-          </div>
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-bold text-[var(--text-primary)]">本地数据备份与重置</h3>
+          <CardCollapseButton collapsed={backupCard.collapsed} onToggle={backupCard.toggle} />
+        </div>
+        {!backupCard.collapsed && (
+        <>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            全部训练进度与自定义调弦保存在浏览器本地 IndexedDB，支持离线与 JSON 迁移
+          </p>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -541,7 +593,29 @@ export function AnalyticsView() {
             {backupMessage}
           </div>
         )}
+        </>
+        )}
       </section>
+
+      <RotatedFretboardModal
+        open={rotatedOpen}
+        onClose={() => setRotatedOpen(false)}
+        title="全指板薄弱热力图"
+        subtitle={heatMode === 'accuracy' ? '正确率视图' : '反应耗时视图'}
+      >
+        {(sv) => (
+          <FretboardSVG
+            tuning={tuning}
+            fretCount={settings.fretCount}
+            leftHanded={settings.leftHanded}
+            woodTheme={settings.woodTheme}
+            heatmapCells={heatOverlay}
+            largeDisplay={settings.fontScale === 'large'}
+            stageViewport={sv}
+            onCellClick={handleCellClick}
+          />
+        )}
+      </RotatedFretboardModal>
     </div>
   );
 }

@@ -113,6 +113,17 @@ function normalizeLoadedSettings(
     typeof raw?.preferredOutputDeviceId === 'string'
       ? raw.preferredOutputDeviceId
       : DEFAULT_SETTINGS.preferredOutputDeviceId;
+  merged.mobileOrientation =
+    raw?.mobileOrientation === 'portrait' || raw?.mobileOrientation === 'landscape'
+      ? raw.mobileOrientation
+      : 'auto';
+  const safeCollapsed: Record<string, boolean> = {};
+  if (raw?.collapsedCards && typeof raw.collapsedCards === 'object' && !Array.isArray(raw.collapsedCards)) {
+    for (const [k, v] of Object.entries(raw.collapsedCards)) {
+      if (typeof v === 'boolean') safeCollapsed[k] = v;
+    }
+  }
+  merged.collapsedCards = safeCollapsed;
 
   const hasLegacyProgress = Object.keys(memoryStats).length > 0 || sessions.length > 0;
   if (raw?.hasCompletedOnboarding === undefined && hasLegacyProgress) {

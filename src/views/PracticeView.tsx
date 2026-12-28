@@ -18,7 +18,10 @@ import {
   Layers,
 } from 'lucide-react';
 import { FretboardSVG, type FretboardMarker } from '../components/fretboard/FretboardSVG';
+import { RotatedFretboardModal } from '../components/fretboard/RotatedFretboardModal';
+import { CardCollapseButton, useCardCollapsed } from '../components/ui/CollapsibleCard';
 import { TheoryGuideCard } from '../components/theory/TheoryGuideCard';
+import { applyMobileOrientation } from '../core/ui/orientation';
 import {
   CANONICAL_12_ROOTS,
   formatMidiNoteName,
@@ -38,7 +41,13 @@ import {
   generateNextQuestion,
 } from '../core/training/generator';
 import { buildFretboardHeatmap, summarizeWeakCells } from '../core/training/heatmap';
-import type { DrillCategory, DrillQuestion, NoteSubMode, ScaleSubMode } from '../core/training/types';
+import type {
+  DrillCategory,
+  DrillQuestion,
+  MobileOrientationMode,
+  NoteSubMode,
+  ScaleSubMode,
+} from '../core/training/types';
 import { useAppStore } from '../store/useAppStore';
 
 interface PracticeViewProps {
@@ -52,6 +61,8 @@ type SetupTab = 'packs' | 'custom';
 
 export function PracticeView({ registerMicListener, ensureMicStarted }: PracticeViewProps) {
   const settings = useAppStore((s) => s.settings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const setOrientationHint = useAppStore((s) => s.setOrientationHint);
   const setProficiencyLevel = useAppStore((s) => s.setProficiencyLevel);
   const drillConfig = useAppStore((s) => s.drillConfig);
   const updateDrillConfig = useAppStore((s) => s.updateDrillConfig);
@@ -86,6 +97,28 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2>(0);
   const [showInlineTheory, setShowInlineTheory] = useState(false);
   const [correctDwell, setCorrectDwell] = useState<'1s' | '2.5s' | '4s' | 'manual'>('2.5s');
+  const [rotatedOpen, setRotatedOpen] = useState(false);
+
+  const readinessCard = useCardCollapsed('practice-readiness', false, true);
+  const packsCard = useCardCollapsed('practice-packs', false, true);
+  const smartFocusCard = useCardCollapsed('practice-smart-focus', false, true);
+  const customCard = useCardCollapsed('practice-custom', false, true);
+  const toolbarCard = useCardCollapsed('practice-toolbar', false, true);
+  const hudCard = useCardCollapsed('practice-hud', false, true);
+  const keyboardCard = useCardCollapsed('practice-keyboard', false, false);
+
+  const handleChangeOrientation = useCallback(
+    async (mode: MobileOrientationMode) => {
+      updateSettings({ mobileOrientation: mode });
+      const res = await applyMobileOrientation(mode);
+      setOrientationHint(res.notice ?? null);
+    },
+    [setOrientationHint, updateSettings],
+  );
+
+  useEffect(() => {
+    if (phase !== 'active') setRotatedOpen(false);
+  }, [phase]);
 
   const [correctCount, setCorrectCount] = useState(0);
   const [totalAnswered, setTotalAnswered] = useState(0);
@@ -518,45 +551,61 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
 
     return (
       <div className="space-y-3.5 sm:space-y-5">
-        {/* 紧凑单行档位进度条 */}
+        {/* 档位进度条卡片 */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 shadow-sm sm:px-5 sm:py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${tierMeta.badgeClass}`}>
                 {tierMeta.label}
               </span>
-              <span className="text-sm font-medium text-[var(--text-primary)]">{readiness.summary}</span>
+              {readinessCard.collapsed ? (
+                <span className="text-sm font-semibold tabular-nums text-[var(--text-secondary)]">
+                  升档进度 {readiness.percent}%
+                </span>
+              ) : (
+                <span className="text-sm font-medium text-[var(--text-primary)]">
+                  {readiness.summary}
+                </span>
+              )}
             </div>
-            {readiness.readyForNext && readiness.nextTier && (
-              <button
-                type="button"
-                onClick={() => setProficiencyLevel(readiness.nextTier!, true)}
-                className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-sm font-bold text-white transition hover:bg-[var(--accent-hover)]"
-              >
-                升至 {getProficiencyMeta(readiness.nextTier).shortLabel}档{' '}
-                <ArrowUpRight className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3 sm:gap-4">
-            <div className="h-2 min-w-[100px] flex-1 overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)] sm:min-w-[160px]">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${readiness.percent}%`,
-                  background: 'linear-gradient(90deg, #059669, #d97736)',
-                }}
+            <div className="flex items-center gap-2">
+              {readiness.readyForNext && readiness.nextTier && (
+                <button
+                  type="button"
+                  onClick={() => setProficiencyLevel(readiness.nextTier!, true)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-sm font-bold text-white transition hover:bg-[var(--accent-hover)]"
+                >
+                  升至 {getProficiencyMeta(readiness.nextTier).shortLabel}档{' '}
+                  <ArrowUpRight className="h-4 w-4" />
+                </button>
+              )}
+              <CardCollapseButton
+                collapsed={readinessCard.collapsed}
+                onToggle={readinessCard.toggle}
               />
             </div>
-            <div className="flex flex-wrap gap-4 text-[13px] font-medium tabular-nums text-[var(--text-secondary)]">
-              {readiness.milestones.map((m) => (
-                <span key={m.label} style={m.done ? { color: 'var(--tone-emerald-text)' } : undefined}>
-                  {m.done ? '✓ ' : '○ '}
-                  {m.label}：{m.current}/{m.target}
-                </span>
-              ))}
-            </div>
           </div>
+          {!readinessCard.collapsed && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 sm:gap-4">
+              <div className="h-2 min-w-[100px] flex-1 overflow-hidden rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--border-subtle)] sm:min-w-[160px]">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${readiness.percent}%`,
+                    background: 'linear-gradient(90deg, #059669, #d97736)',
+                  }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-4 text-[13px] font-medium tabular-nums text-[var(--text-secondary)]">
+                {readiness.milestones.map((m) => (
+                  <span key={m.label} style={m.done ? { color: 'var(--tone-emerald-text)' } : undefined}>
+                    {m.done ? '✓ ' : '○ '}
+                    {m.label}：{m.current}/{m.target}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* 二级子页签 + 作答方式快切 */}
@@ -627,85 +676,131 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
 
         {/* 子页签 1：精选阶梯练习包 + 智能 SRS 薄弱专攻 */}
         {setupTab === 'packs' && (
-          <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {tierPacks.map((pack) => (
-                <button
-                  key={pack.id}
-                  type="button"
-                  onClick={() => void startSession(buildPackConfig(pack, drillConfig.inputMode, drillConfig))}
-                  className="flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left shadow-sm transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <span
-                    className="rounded-lg px-2.5 py-0.5 text-[13px] font-bold"
+          <div className="space-y-4 sm:space-y-5">
+            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  阶梯练习包（{tierPacks.length}）
+                </h2>
+                <CardCollapseButton collapsed={packsCard.collapsed} onToggle={packsCard.toggle} />
+              </div>
+
+              {!packsCard.collapsed && (
+                <div className="mt-3.5 grid gap-3.5 sm:grid-cols-2 sm:gap-4">
+                  {tierPacks.map((pack) => (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() =>
+                        void startSession(buildPackConfig(pack, drillConfig.inputMode, drillConfig))
+                      }
+                      className="flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4 text-left transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] sm:p-5"
+                    >
+                      <span
+                        className="rounded-lg px-2.5 py-0.5 text-[13px] font-bold"
+                        style={{
+                          backgroundColor: 'var(--tone-cyan-bg)',
+                          color: 'var(--tone-cyan-text)',
+                          border: '1px solid var(--tone-cyan-border)',
+                        }}
+                      >
+                        {pack.badge}
+                      </span>
+                      <div className="mt-3 text-[17px] font-bold text-[var(--text-primary)]">
+                        {pack.title}
+                      </div>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {pack.subtitle}
+                      </p>
+                      <span
+                        className="mt-4 inline-flex items-center gap-1 text-sm font-bold"
+                        style={{ color: 'var(--accent-text)' }}
+                      >
+                        立即开练 <ChevronRight className="h-4 w-4" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1.5">
+                  <div
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-bold"
                     style={{
-                      backgroundColor: 'var(--tone-cyan-bg)',
-                      color: 'var(--tone-cyan-text)',
-                      border: '1px solid var(--tone-cyan-border)',
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-text)',
                     }}
                   >
-                    {pack.badge}
-                  </span>
-                  <div className="mt-3 text-[17px] font-bold text-[var(--text-primary)]">
-                    {pack.title}
+                    <Zap className="h-4 w-4" /> 智能 SRS 薄弱专攻
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {pack.subtitle}
-                  </p>
-                  <span
-                    className="mt-4 inline-flex items-center gap-1 text-sm font-bold"
-                    style={{ color: 'var(--accent-text)' }}
-                  >
-                    立即开练 <ChevronRight className="h-4 w-4" />
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-5 shadow-sm sm:flex-row sm:items-center">
-              <div className="space-y-1.5">
-                <div
-                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-bold"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent-text)',
-                  }}
-                >
-                  <Zap className="h-4 w-4" /> 智能 SRS 薄弱专攻
+                  <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                    一键直击你的指板盲区
+                  </h2>
                 </div>
-                <h2 className="text-lg font-bold text-[var(--text-primary)]">一键直击你的指板盲区</h2>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {accuracy} · 自动综合错误率、反应耗时与遗忘周期动态加权抽题
-                </p>
+                <CardCollapseButton
+                  collapsed={smartFocusCard.collapsed}
+                  onToggle={smartFocusCard.toggle}
+                />
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => void startSession(buildSmartFocusConfig(memoryStats, drillConfig, 'click', tier))}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
-                >
-                  <MousePointerClick className="h-4 w-4" /> 无琴刷题专攻
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startSession(buildSmartFocusConfig(memoryStats, drillConfig, 'mic', tier))}
-                  className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-bold transition hover:opacity-90"
-                  style={{
-                    backgroundColor: 'var(--tone-emerald-bg)',
-                    borderColor: 'var(--tone-emerald-border)',
-                    color: 'var(--tone-emerald-text)',
-                  }}
-                >
-                  <Mic className="h-4 w-4" /> 持琴跟练专攻
-                </button>
-              </div>
+              {!smartFocusCard.collapsed && (
+                <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    {accuracy} · 自动综合错误率、反应耗时与遗忘周期动态加权抽题
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void startSession(buildSmartFocusConfig(memoryStats, drillConfig, 'click', tier))
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
+                    >
+                      <MousePointerClick className="h-4 w-4" /> 无琴刷题专攻
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void startSession(buildSmartFocusConfig(memoryStats, drillConfig, 'mic', tier))
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-bold transition hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--tone-emerald-bg)',
+                        borderColor: 'var(--tone-emerald-border)',
+                        color: 'var(--tone-emerald-text)',
+                      }}
+                    >
+                      <Mic className="h-4 w-4" /> 持琴跟练专攻
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
         )}
 
         {/* 子页签 2：自由定制参数 */}
         {setupTab === 'custom' && (
-          <section className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+          <section className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">自由定制训练参数</h2>
+              <div className="flex items-center gap-2">
+                {customCard.collapsed && (
+                  <button
+                    type="button"
+                    onClick={() => void startSession(drillConfig)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-xs font-bold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" /> 开始训练
+                  </button>
+                )}
+                <CardCollapseButton collapsed={customCard.collapsed} onToggle={customCard.toggle} />
+              </div>
+            </div>
+            {!customCard.collapsed && (
+            <div className="space-y-5">
             {/* 核心题型 */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-[var(--text-secondary)]">核心题型</label>
@@ -1300,6 +1395,8 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                 <Play className="h-4 w-4 fill-current" /> 开始训练
               </button>
             </div>
+            </div>
+            )}
           </section>
         )}
       </div>
@@ -1379,7 +1476,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* 顶部进度与操作栏 */}
+      {/* 顶部进度与操作栏（支持收起为极简状态条） */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs sm:gap-3 sm:px-4 sm:py-2.5 sm:text-sm">
         <div className="flex flex-wrap items-center gap-2.5 tabular-nums sm:gap-4">
           <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 font-bold text-[var(--text-primary)] sm:px-2.5">
@@ -1404,106 +1501,118 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <select
-            aria-label="答对停留时间"
-            value={correctDwell}
-            onChange={(e) =>
-              handleChangeCorrectDwell(e.target.value as '1s' | '2.5s' | '4s' | 'manual')
-            }
-            className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 text-xs font-bold text-[var(--text-primary)] outline-none sm:hidden"
-          >
-            <option value="1s">停留 1s</option>
-            <option value="2.5s">停留 2.5s</option>
-            <option value="4s">停留 4s</option>
-            <option value="manual">停留 手动</option>
-          </select>
-          <div className="hidden items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5 text-[12px] sm:flex">
-            <span className="px-1.5 font-semibold text-[var(--text-muted)]">答对停留</span>
-            {(
-              [
-                { id: '1s', label: '1s' },
-                { id: '2.5s', label: '2.5s' },
-                { id: '4s', label: '4s' },
-                { id: 'manual', label: '手动' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleChangeCorrectDwell(opt.id)}
-                className={`rounded-md px-2 py-1 font-bold transition ${
-                  correctDwell === opt.id
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+          {!toolbarCard.collapsed && (
+            <>
+              <select
+                aria-label="答对停留时间"
+                value={correctDwell}
+                onChange={(e) =>
+                  handleChangeCorrectDwell(e.target.value as '1s' | '2.5s' | '4s' | 'manual')
+                }
+                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 text-xs font-bold text-[var(--text-primary)] outline-none sm:hidden"
               >
-                {opt.label}
+                <option value="1s">停留 1s</option>
+                <option value="2.5s">停留 2.5s</option>
+                <option value="4s">停留 4s</option>
+                <option value="manual">停留 手动</option>
+              </select>
+              <div className="hidden items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5 text-[12px] sm:flex">
+                <span className="px-1.5 font-semibold text-[var(--text-muted)]">答对停留</span>
+                {(
+                  [
+                    { id: '1s', label: '1s' },
+                    { id: '2.5s', label: '2.5s' },
+                    { id: '4s', label: '4s' },
+                    { id: 'manual', label: '手动' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleChangeCorrectDwell(opt.id)}
+                    className={`rounded-md px-2 py-1 font-bold transition ${
+                      correctDwell === opt.id
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setHintLevel((lv) => (lv === 0 ? 1 : lv === 1 ? 2 : 0))}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] sm:px-3 sm:py-1.5 sm:text-sm"
+              >
+                {hintLevel === 0 ? '提示 (1/2)' : hintLevel === 1 ? '进一步提示 (2/2)' : '隐藏提示'}
               </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => setHintLevel((lv) => (lv === 0 ? 1 : lv === 1 ? 2 : 0))}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] sm:px-3 sm:py-1.5 sm:text-sm"
-          >
-            {hintLevel === 0 ? '提示 (1/2)' : hintLevel === 1 ? '进一步提示 (2/2)' : '隐藏提示'}
-          </button>
-          {question.theoryRef && (
-            <button
-              type="button"
-              onClick={() => setShowInlineTheory((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
-              style={
-                showInlineTheory
-                  ? {
-                      backgroundColor: 'var(--tone-cyan-bg)',
-                      borderColor: 'var(--tone-cyan-border)',
-                      color: 'var(--tone-cyan-text)',
-                    }
-                  : {
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                    }
-              }
-            >
-              <BookOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 乐理速解
-            </button>
+              {question.theoryRef && (
+                <button
+                  type="button"
+                  onClick={() => setShowInlineTheory((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
+                  style={
+                    showInlineTheory
+                      ? {
+                          backgroundColor: 'var(--tone-cyan-bg)',
+                          borderColor: 'var(--tone-cyan-border)',
+                          color: 'var(--tone-cyan-text)',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }
+                  }
+                >
+                  <BookOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 乐理速解
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleQuestionResolved(false, question, true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-3 sm:py-1.5 sm:text-sm"
+              >
+                <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 跳过/看答案
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  finishSession(
+                    correctCount,
+                    totalAnswered,
+                    totalResponseMs,
+                    bestStreak,
+                    sessionWeakKeys,
+                    activeConfig,
+                  )
+                }
+                className="rounded-lg border px-2.5 py-1 text-xs font-semibold sm:px-3 sm:py-1.5 sm:text-sm"
+                style={{
+                  backgroundColor: 'var(--tone-rose-bg)',
+                  borderColor: 'var(--tone-rose-border)',
+                  color: 'var(--tone-rose-text)',
+                }}
+              >
+                结束并结算
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={() => handleQuestionResolved(false, question, true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-3 sm:py-1.5 sm:text-sm"
-          >
-            <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 跳过/看答案
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              finishSession(
-                correctCount,
-                totalAnswered,
-                totalResponseMs,
-                bestStreak,
-                sessionWeakKeys,
-                activeConfig,
-              )
-            }
-            className="rounded-lg border px-2.5 py-1 text-xs font-semibold sm:px-3 sm:py-1.5 sm:text-sm"
-            style={{
-              backgroundColor: 'var(--tone-rose-bg)',
-              borderColor: 'var(--tone-rose-border)',
-              color: 'var(--tone-rose-text)',
-            }}
-          >
-            结束并结算
-          </button>
+          <CardCollapseButton
+            collapsed={toolbarCard.collapsed}
+            onToggle={toolbarCard.toggle}
+            labelCollapsed="操作"
+            labelExpanded="收起"
+          />
         </div>
       </div>
 
-      {/* 题面 HUD */}
+      {/* 题面 HUD（收起后保留单行精简题干摘要，不挡指板且不忘题） */}
       <section
-        className="rounded-2xl border p-3.5 shadow-sm transition sm:p-5"
+        className={`rounded-2xl border shadow-sm transition ${
+          hudCard.collapsed ? 'px-3 py-2 sm:px-4 sm:py-2.5' : 'p-3.5 sm:p-5'
+        }`}
         style={
           feedbackState === 'correct'
             ? {
@@ -1521,7 +1630,63 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                 }
         }
       >
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        {hudCard.collapsed ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="shrink-0 rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                {progressText}
+              </span>
+              <span className="truncate text-sm font-extrabold text-[var(--text-primary)]">
+                {question.promptTitle}
+              </span>
+              {feedbackState === 'correct' && (
+                <span
+                  className="shrink-0 text-xs font-bold"
+                  style={{ color: 'var(--tone-emerald-text)' }}
+                >
+                  正确
+                </span>
+              )}
+              {(feedbackState === 'wrong' || feedbackState === 'revealed') && (
+                <span
+                  className="shrink-0 text-xs font-bold"
+                  style={{ color: 'var(--tone-rose-text)' }}
+                >
+                  {question.subMode === 'name-note' ? question.expectedNoteLabel : '已揭晓'}
+                </span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {feedbackState !== 'idle' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleReplayAnswer}
+                    aria-label="重听答案"
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-[var(--text-primary)]"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleManualAdvance}
+                    className="rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-xs font-bold text-white"
+                  >
+                    下一题
+                  </button>
+                </>
+              )}
+              <CardCollapseButton
+                collapsed={hudCard.collapsed}
+                onToggle={hudCard.toggle}
+                labelCollapsed="展开题卡"
+                labelExpanded="收起题卡"
+              />
+            </div>
+          </div>
+        ) : (
+        <>
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             {question.badgeText && (
               <span
@@ -1547,7 +1712,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
             </p>
           </div>
 
-          <div>
+          <div className="flex items-center gap-2">
             {feedbackState === 'correct' && (
               <span
                 className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold"
@@ -1575,6 +1740,12 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                   : '已显示答案'}
               </span>
             )}
+            <CardCollapseButton
+              collapsed={hudCard.collapsed}
+              onToggle={hudCard.toggle}
+              labelCollapsed="展开题卡"
+              labelExpanded="收起"
+            />
           </div>
         </div>
 
@@ -1725,6 +1896,8 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
             />
           </div>
         )}
+        </>
+        )}
       </section>
 
       {/* 主指板 */}
@@ -1737,6 +1910,10 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
         focusRange={question.focusRange}
         mutedStrings={question.mutedStrings}
         largeDisplay={settings.fontScale === 'large'}
+        orientationMode={settings.mobileOrientation}
+        showOrientationControls
+        onChangeOrientationMode={(mode) => void handleChangeOrientation(mode)}
+        onOpenRotatedOverlay={() => setRotatedOpen(true)}
         errorCellKey={errorCellKey}
         successCellKeys={Array.from(hitCellKeys)}
         onCellClick={handleCellClick}
@@ -1745,11 +1922,18 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
       {/* 无琴「认音名」快捷作答键盘 */}
       {question.subMode === 'name-note' && (
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
-          <div className="mb-2.5 text-center text-xs font-medium text-[var(--text-secondary)] sm:mb-3 sm:text-sm">
-            选择高亮品格对应的音名{activeConfig.onlyNaturalNotes ? '（当前仅考自然音）' : ''}
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-medium text-[var(--text-secondary)] sm:text-sm">
+              选择高亮品格对应的音名{activeConfig.onlyNaturalNotes ? '（当前仅考自然音）' : ''}
+            </div>
+            <CardCollapseButton
+              collapsed={keyboardCard.collapsed}
+              onToggle={keyboardCard.toggle}
+            />
           </div>
+          {!keyboardCard.collapsed && (
           <div
-            className={`grid gap-1.5 sm:gap-2.5 ${
+            className={`mt-2.5 grid gap-1.5 sm:mt-3 sm:gap-2.5 ${
               activeConfig.onlyNaturalNotes ? 'grid-cols-7' : 'grid-cols-4 sm:grid-cols-6 md:grid-cols-12'
             }`}
           >
@@ -1785,8 +1969,70 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               );
             })}
           </div>
+          )}
         </section>
       )}
+
+      <RotatedFretboardModal
+        open={rotatedOpen && phase === 'active' && Boolean(question)}
+        onClose={() => setRotatedOpen(false)}
+        title={`${progressText} · ${question.promptTitle}`}
+        subtitle={
+          feedbackState === 'correct'
+            ? '回答正确'
+            : feedbackState === 'wrong' || feedbackState === 'revealed'
+              ? '已显示答案'
+              : question.badgeText
+        }
+        headerActions={
+          <>
+            {feedbackState === 'idle' ? (
+              <button
+                type="button"
+                onClick={() => handleQuestionResolved(false, question, true)}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                看答案
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleReplayAnswer}
+                  aria-label="重听答案"
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleManualAdvance}
+                  className="rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-xs font-bold text-white"
+                >
+                  下一题
+                </button>
+              </>
+            )}
+          </>
+        }
+      >
+        {(sv) => (
+          <FretboardSVG
+            tuning={tuning}
+            fretCount={Math.max(settings.fretCount, question.focusRange[1] > 12 ? 15 : 12) as 12 | 15 | 24}
+            leftHanded={settings.leftHanded}
+            woodTheme={settings.woodTheme}
+            markers={markers}
+            focusRange={question.focusRange}
+            mutedStrings={question.mutedStrings}
+            largeDisplay={settings.fontScale === 'large'}
+            stageViewport={sv}
+            errorCellKey={errorCellKey}
+            successCellKeys={Array.from(hitCellKeys)}
+            onCellClick={handleCellClick}
+          />
+        )}
+      </RotatedFretboardModal>
     </div>
   );
 }

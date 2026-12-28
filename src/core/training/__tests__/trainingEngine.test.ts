@@ -160,6 +160,54 @@ describe('JSON 备份导入导出', () => {
     expect(invalid.settings.lockMicDevice).toBe(false);
     expect(invalid.settings.preferredOutputDeviceId).toBe('');
   });
+
+  it('移动端横竖屏偏好与卡片折叠状态支持备份往返与非法值过滤', () => {
+    const json = exportBackupJson({
+      memoryStats: {},
+      sessions: [],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        mobileOrientation: 'landscape',
+        collapsedCards: { 'explore-filters': true, 'explore-diatonic': false },
+      },
+      customTunings: [],
+    });
+    const restored = importBackupJson(json);
+    expect(restored.settings.mobileOrientation).toBe('landscape');
+    expect(restored.settings.collapsedCards).toEqual({
+      'explore-filters': true,
+      'explore-diatonic': false,
+    });
+
+    const invalid = importBackupJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        memoryStats: {},
+        sessions: [],
+        settings: {
+          mobileOrientation: 'upside-down',
+          collapsedCards: { a: true, bad: 'yes', num: 1 },
+        },
+        customTunings: [],
+      }),
+    );
+    expect(invalid.settings.mobileOrientation).toBe('auto');
+    expect(invalid.settings.collapsedCards).toEqual({ a: true });
+
+    const legacy = importBackupJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        memoryStats: {},
+        sessions: [],
+        settings: {},
+        customTunings: [],
+      }),
+    );
+    expect(legacy.settings.mobileOrientation).toBe('auto');
+    expect(legacy.settings.collapsedCards).toEqual({});
+  });
 });
 
 describe('新手过滤阀、阶梯练习包与升档进度', () => {

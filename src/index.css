@@ -163,7 +163,7 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* 矮横屏（手机横放持琴）自动释放吸顶栏，保留指板纵向高度 */
+/* 顶栏与底栏在全尺寸与横屏下均保持随屏跟随（可各自独立收起为角落悬浮胶囊） */
 .adaptive-sticky-header {
   position: sticky;
   top: 0;
@@ -172,13 +172,6 @@ body {
 .adaptive-sticky-footer {
   position: sticky;
   bottom: 0;
-}
-
-@media (max-height: 500px) and (orientation: landscape) {
-  .adaptive-sticky-header,
-  .adaptive-sticky-footer {
-    position: static;
-  }
 }
 
 /* 隐藏横向滑动条（用于移动端级数带与把位快跳） */

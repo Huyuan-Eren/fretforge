@@ -15,6 +15,8 @@ import {
   Target,
   BarChart3,
   AudioWaveform,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { supportsAudioOutputSelection } from '../../core/audio/audioContext';
 import type { AudioDeviceSnapshot } from '../../core/audio/audioDevices';
@@ -53,6 +55,8 @@ export function AudioControlDock({
   const metronomeBeat = useAppStore((s) => s.metronomeBeat);
   const lastMetronomeAccent = useAppStore((s) => s.lastMetronomeAccent);
   const setMetronomeState = useAppStore((s) => s.setMetronomeState);
+  const dockCollapsed = useAppStore((s) => s.dockCollapsed);
+  const setDockCollapsed = useAppStore((s) => s.setDockCollapsed);
 
   const [micMenuOpen, setMicMenuOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -289,10 +293,76 @@ export function AudioControlDock({
   );
 
   return (
-    <footer
-      className="adaptive-sticky-footer pb-safe z-20 border-t border-[var(--border-subtle)] backdrop-blur-md"
-      style={{ backgroundColor: 'var(--bg-header)' }}
-    >
+    <>
+      {dockCollapsed ? (
+        <div className="pb-safe fixed bottom-2.5 right-2.5 z-40 flex flex-col items-end gap-1.5">
+          {notice && (
+            <div
+              className="flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium shadow-xl backdrop-blur-md"
+              style={noticeStyle}
+              role="status"
+              aria-live="polite"
+            >
+              <Headphones className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{notice.message}</span>
+              <button
+                type="button"
+                onClick={onDismissNotice}
+                aria-label="关闭提示"
+                className="shrink-0 opacity-80 hover:opacity-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          {liveMic.error && (
+            <div
+              className="max-w-[calc(100vw-1.5rem)] rounded-xl border px-3 py-1.5 text-xs font-medium shadow-xl"
+              style={{
+                backgroundColor: 'var(--tone-rose-bg)',
+                borderColor: 'var(--tone-rose-border)',
+                color: 'var(--tone-rose-text)',
+              }}
+            >
+              {liveMic.error}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setDockCollapsed(false)}
+            aria-label="展开底栏"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md transition hover:border-[var(--accent-border)]"
+            style={{ backgroundColor: 'var(--bg-header)' }}
+          >
+            {(liveMic.active || metronomeRunning) && (
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: liveMic.active
+                    ? '#10b981'
+                    : lastMetronomeAccent
+                      ? '#e56b26'
+                      : '#0891b2',
+                }}
+              />
+            )}
+            <span className="font-mono">
+              {liveMic.active
+                ? frame?.detected
+                  ? noteName
+                  : '收音中'
+                : metronomeRunning
+                  ? `${settings.bpm}`
+                  : '展开底栏'}
+            </span>
+            <ChevronUp className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : (
+      <footer
+        className="adaptive-sticky-footer pb-safe z-20 border-t border-[var(--border-subtle)] backdrop-blur-md"
+        style={{ backgroundColor: 'var(--bg-header)' }}
+      >
       {notice && (
         <div
           className="border-b px-3 py-1.5 text-xs font-medium sm:px-4 sm:py-2 sm:text-sm"
@@ -394,6 +464,16 @@ export function AudioControlDock({
           <span className="font-mono">
             {liveMic.active && frame?.detected ? noteName : '音频'}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDockCollapsed(true)}
+          aria-label="收起底栏"
+          title="收起底栏"
+          className="flex w-9 shrink-0 flex-col items-center justify-center rounded-xl py-2 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+        >
+          <ChevronDown className="h-4 w-4" />
         </button>
       </nav>
 
@@ -824,6 +904,16 @@ export function AudioControlDock({
               className="hidden h-1.5 w-20 accent-[var(--accent-primary)] lg:block"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setDockCollapsed(true)}
+            aria-label="收起底栏"
+            title="收起底栏"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -839,6 +929,8 @@ export function AudioControlDock({
           {liveMic.error}
         </div>
       )}
-    </footer>
+      </footer>
+      )}
+    </>
   );
 }

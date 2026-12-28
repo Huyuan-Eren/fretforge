@@ -129,6 +129,8 @@ export type ColorTheme = 'dark' | 'light';
 
 export type FontScale = 'standard' | 'large';
 
+export type MobileOrientationMode = 'auto' | 'portrait' | 'landscape';
+
 export interface AppSettings {
   fretCount: 12 | 15 | 24;
   leftHanded: boolean;
@@ -147,6 +149,8 @@ export interface AppSettings {
   autoStartMicOnPlug: boolean;
   lockMicDevice: boolean;
   preferredOutputDeviceId: string;
+  mobileOrientation: MobileOrientationMode;
+  collapsedCards: Record<string, boolean>;
 }
 
 export interface BackupPayload {
@@ -176,6 +180,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoStartMicOnPlug: true,
   lockMicDevice: false,
   preferredOutputDeviceId: '',
+  mobileOrientation: 'auto',
+  collapsedCards: {},
 };
 
 export const DEFAULT_DRILL_CONFIG: DrillConfig = {

@@ -37,6 +37,20 @@ describe('resolveFretboardViewportMode 三态视窗策略', () => {
     expect(resolveFretboardViewportMode(1440, 900, 12, true).boardHeight).toBe(312);
     expect(resolveFretboardViewportMode(1440, 900, 24, false).mode).toBe('full-fit');
   });
+
+  it('移动端显式方向模式覆盖 auto 判定，桌面宽屏不受干扰', () => {
+    const forcedPortraitOnLandscape = resolveFretboardViewportMode(844, 390, 12, false, 'portrait');
+    expect(forcedPortraitOnLandscape.mode).toBe('portrait-window');
+    expect(forcedPortraitOnLandscape.windowSpan).toBe(6);
+
+    const forcedLandscapeOnPortrait = resolveFretboardViewportMode(375, 812, 12, false, 'landscape');
+    expect(forcedLandscapeOnPortrait.mode).toBe('scrollable-neck');
+    expect(forcedLandscapeOnPortrait.boardHeight).toBe(224);
+    expect(forcedLandscapeOnPortrait.minCssWidth).toBeGreaterThanOrEqual(800);
+
+    expect(resolveFretboardViewportMode(1440, 900, 12, false, 'portrait').mode).toBe('full-fit');
+    expect(resolveFretboardViewportMode(1440, 900, 12, false, 'landscape').mode).toBe('full-fit');
+  });
 });
 
 describe('computeScrollLeftForRange 横向居中滚动计算', () => {

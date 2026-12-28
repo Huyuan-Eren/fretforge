@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import type { FretPosition, StringIndex, TuningPreset } from '../../core/music/types';
+import type { MobileOrientationMode } from '../../core/training/types';
 import { formatMidiNoteName, makePositionKey } from '../../core/music/notes';
 import { computeScrollLeftForRange, resolveFretboardViewportMode } from './fretboardLayout';
 
@@ -55,6 +56,14 @@ export interface FretboardSVGProps {
   mutedStrings?: StringIndex[];
   /** 持琴大字模式：放大指板高度、圆点与标尺字号 */
   largeDisplay?: boolean;
+  /** 移动端横/竖屏显示偏好 */
+  orientationMode?: MobileOrientationMode;
+  /** 供 90° 横屏浮层传入交换宽高后的虚拟舞台尺寸 */
+  stageViewport?: { width: number; height: number };
+  /** 是否在指板上方（仅移动端/平板）显示横竖屏切换与 90° 浮层按钮 */
+  showOrientationControls?: boolean;
+  onChangeOrientationMode?: (mode: MobileOrientationMode) => void;
+  onOpenRotatedOverlay?: () => void;
   onCellClick?: (pos: FretPosition) => void;
   /** 显示空弦音名作为弦标签 */
   showOpenStringNames?: boolean;
@@ -97,6 +106,11 @@ export function FretboardSVG({
   successCellKeys = [],
   mutedStrings = [],
   largeDisplay = false,
+  orientationMode = 'auto',
+  stageViewport,
+  showOrientationControls = false,
+  onChangeOrientationMode,
+  onOpenRotatedOverlay,
   onCellClick,
   showOpenStringNames = true,
 }: FretboardSVGProps) {
@@ -123,9 +137,17 @@ export function FretboardSVG({
     };
   }, []);
 
+  const effectiveViewport = stageViewport ?? viewport;
   const layout = useMemo(
-    () => resolveFretboardViewportMode(viewport.width, viewport.height, fretCount, largeDisplay),
-    [viewport.width, viewport.height, fretCount, largeDisplay],
+    () =>
+      resolveFretboardViewportMode(
+        effectiveViewport.width,
+        effectiveViewport.height,
+        fretCount,
+        largeDisplay,
+        stageViewport ? 'landscape' : orientationMode,
+      ),
+    [effectiveViewport.width, effectiveViewport.height, fretCount, largeDisplay, stageViewport, orientationMode],
   );
   const isMobilePortrait = layout.mode === 'portrait-window';
   const windowSpan = layout.windowSpan;
@@ -240,6 +262,54 @@ export function FretboardSVG({
 
   return (
     <div ref={containerRef} className="w-full select-none">
+      {/* 移动端/平板专属：横竖屏三态切换与 90° 纯指板浮层入口 */}
+      {showOrientationControls && (onChangeOrientationMode || onOpenRotatedOverlay) && (
+        <div className="mb-2 flex items-center justify-between gap-2 lg:hidden">
+          {onChangeOrientationMode ? (
+            <div
+              className="flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
+              role="group"
+              aria-label="移动端指板方向模式"
+            >
+              {(
+                [
+                  { id: 'auto', label: '自动' },
+                  { id: 'portrait', label: '竖屏' },
+                  { id: 'landscape', label: '横屏' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeOrientationMode(opt.id)}
+                  className={`rounded-md px-2 py-1 font-bold transition ${
+                    orientationMode === opt.id
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span />
+          )}
+
+          {onOpenRotatedOverlay && (
+            <button
+              type="button"
+              onClick={onOpenRotatedOverlay}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold transition hover:opacity-90"
+              style={{ color: 'var(--accent-text)' }}
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              <span>90°横屏</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 手机竖屏智能聚焦控制条 */}
       {isMobilePortrait && (
         <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[13px]">
