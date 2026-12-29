@@ -3,6 +3,7 @@ import { Volume2, Layers, Info } from 'lucide-react';
 import { FretboardSVG, type FretboardMarker } from '../components/fretboard/FretboardSVG';
 import { RotatedFretboardModal } from '../components/fretboard/RotatedFretboardModal';
 import { CardCollapseButton, useCardCollapsed } from '../components/ui/CollapsibleCard';
+import { NavIndicatorGroup } from '../components/ui/NavIndicatorGroup';
 import { applyMobileOrientation } from '../core/ui/orientation';
 import type { MobileOrientationMode } from '../core/training/types';
 import { DiatonicChordStrip } from '../components/theory/DiatonicChordStrip';
@@ -88,7 +89,7 @@ function LegendItemWithTooltip({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex cursor-help items-center gap-1.5 rounded-md border-b border-dashed border-[var(--border-strong)] px-1 py-0.5 text-[13px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+        className="ff-btn-icon inline-flex cursor-help items-center gap-1.5 rounded-md border-b border-dashed border-[var(--border-strong)] px-1 py-0.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
       >
         <LegendSwatch id={item.id} />
         <span>{item.label}</span>
@@ -624,7 +625,10 @@ export function ExploreView() {
   return (
     <div className="space-y-3 sm:space-y-5">
       {/* 1. 精简核心控制区（全尺寸支持收起，收起后保留单行摘要胶囊） */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
+      <section
+        data-tour="explore-filters"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4"
+      >
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -661,7 +665,7 @@ export function ExploreView() {
                 type="button"
                 onClick={handlePlayScale}
                 aria-label="试听音阶"
-                className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs font-semibold text-[var(--text-primary)]"
+                className="ff-btn-tactile ff-tone-accent inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs font-semibold text-[var(--text-primary)]"
               >
                 <Volume2 className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} />
                 <span className="hidden sm:inline">试听</span>
@@ -678,52 +682,62 @@ export function ExploreView() {
 
         {/* 折叠态下保留 CAGED/3NPS 一键切把位条 */}
         {filtersCollapsed && explore.systemMode === 'caged' && (
-          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto">
-            {(['ALL', 'C', 'A', 'G', 'E', 'D'] as const).map((shape) => (
-              <button
-                key={shape}
-                type="button"
-                onClick={() =>
-                  updateExplore({
-                    selectedCagedShape: shape as CagedShapeName | 'ALL',
-                    overlayVoicingIndex: 0,
-                  })
-                }
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                  explore.selectedCagedShape === shape
+          <div className="no-scrollbar mt-2 overflow-x-auto pb-1.5">
+            <NavIndicatorGroup<CagedShapeName | 'ALL'>
+              ariaLabel="CAGED 把位快速切换"
+              value={explore.selectedCagedShape}
+              onChange={(shape) =>
+                updateExplore({
+                  selectedCagedShape: shape,
+                  overlayVoicingIndex: 0,
+                })
+              }
+              swipeable={false}
+              className="inline-flex items-center gap-1"
+              items={(['ALL', 'C', 'A', 'G', 'E', 'D'] as const).map((shape) => ({
+                id: shape,
+                content: shape === 'ALL' ? '全部' : `${shape}型`,
+              }))}
+              itemClassName={(isActive) =>
+                `shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  isActive
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
                     : 'bg-[var(--bg-inset)] text-[var(--text-muted)]'
-                }`}
-              >
-                {shape === 'ALL' ? '全部' : `${shape}型`}
-              </button>
-            ))}
+                }`
+              }
+            />
           </div>
         )}
 
         {filtersCollapsed && explore.systemMode === '3nps' && (
-          <div className="no-scrollbar mt-2 flex items-center gap-1 overflow-x-auto">
-            {npsResult.patterns.map((pat, idx) => (
-              <button
-                key={pat.index}
-                type="button"
-                onClick={() =>
-                  updateExplore({
-                    selectedNpsIndex: idx + 1,
-                    overlayVoicingIndex: 0,
-                  })
-                }
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
-                  explore.selectedNpsIndex === idx + 1
+          <div className="no-scrollbar mt-2 overflow-x-auto pb-1.5">
+            <NavIndicatorGroup<string>
+              ariaLabel="3NPS 把位快速切换"
+              value={String(explore.selectedNpsIndex)}
+              onChange={(id) =>
+                updateExplore({
+                  selectedNpsIndex: Number(id),
+                  overlayVoicingIndex: 0,
+                })
+              }
+              swipeable={false}
+              measureKey={`${explore.scaleId}:${npsResult.patterns.length}`}
+              className="inline-flex items-center gap-1"
+              items={npsResult.patterns.map((pat, idx) => ({
+                id: String(idx + 1),
+                content:
+                  npsResult.fallbackMode === '3nps'
+                    ? `P${idx + 1} (${pat.minFret}-${pat.maxFret})`
+                    : `${pat.label}`,
+              }))}
+              itemClassName={(isActive) =>
+                `shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
+                  isActive
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
                     : 'bg-[var(--bg-inset)] text-[var(--text-muted)]'
-                }`}
-              >
-                {npsResult.fallbackMode === '3nps'
-                  ? `P${idx + 1} (${pat.minFret}-${pat.maxFret})`
-                  : `${pat.label}`}
-              </button>
-            ))}
+                }`
+              }
+            />
           </div>
         )}
 
@@ -778,8 +792,18 @@ export function ExploreView() {
               {tier !== 'beginner' && <ConceptBadge conceptKey="caged" />}
               {tier === 'advanced' && <ConceptBadge conceptKey="3nps" />}
             </label>
-            <div className="flex h-10 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-              {(
+            <NavIndicatorGroup<typeof explore.systemMode>
+              ariaLabel="指型体系"
+              value={explore.systemMode}
+              onChange={(id) =>
+                updateExplore({
+                  systemMode: id,
+                  overlayVoicingIndex: 0,
+                })
+              }
+              measureKey={tier}
+              className="flex h-10 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+              items={(
                 [
                   { id: 'full', label: '全指板' },
                   { id: 'caged', label: 'CAGED' },
@@ -787,26 +811,18 @@ export function ExploreView() {
                 ] as const
               )
                 .filter((m) => availableSystemModes.includes(m.id))
-                .map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() =>
-                      updateExplore({
-                        systemMode: m.id as typeof explore.systemMode,
-                        overlayVoicingIndex: 0,
-                      })
-                    }
-                    className={`flex-1 rounded-lg text-sm font-bold transition ${
-                      explore.systemMode === m.id
-                        ? 'bg-[var(--accent-primary)] text-white shadow-sm'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-            </div>
+                .map((m) => ({
+                  id: m.id,
+                  content: m.label,
+                }))}
+              itemClassName={(isActive) =>
+                `flex-1 rounded-lg text-sm font-bold transition ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            />
           </div>
 
           {/* 标记显示 */}
@@ -815,8 +831,13 @@ export function ExploreView() {
               <span>标记显示</span>
               <ConceptBadge conceptKey="root-degree" />
             </label>
-            <div className="flex min-h-10 flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-              {(tier === 'beginner'
+            <NavIndicatorGroup<ExploreLabelMode>
+              ariaLabel="标记显示"
+              value={explore.labelMode}
+              onChange={(id) => updateExplore({ labelMode: id })}
+              measureKey={tier}
+              className="flex min-h-10 flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+              items={(tier === 'beginner'
                 ? ([
                     { id: 'note', label: '音名' },
                     { id: 'jianpu', label: '简谱' },
@@ -829,21 +850,18 @@ export function ExploreView() {
                     { id: 'note-jianpu', label: '音+简' },
                     { id: 'both', label: '音+度' },
                   ] as const)
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => updateExplore({ labelMode: m.id as ExploreLabelMode })}
-                  className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-bold transition ${
-                    explore.labelMode === m.id
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+              ).map((m) => ({
+                id: m.id as ExploreLabelMode,
+                content: m.label,
+              }))}
+              itemClassName={(isActive) =>
+                `flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-bold transition ${
+                  isActive
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            />
           </div>
         </div>
 
@@ -851,53 +869,57 @@ export function ExploreView() {
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)] pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {explore.systemMode === 'caged' && (
-              <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-                {(['ALL', 'C', 'A', 'G', 'E', 'D'] as const).map((shape) => (
-                  <button
-                    key={shape}
-                    type="button"
-                    onClick={() =>
-                      updateExplore({
-                        selectedCagedShape: shape as CagedShapeName | 'ALL',
-                        overlayVoicingIndex: 0,
-                      })
-                    }
-                    className={`rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
-                      explore.selectedCagedShape === shape
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {shape === 'ALL' ? '全部' : `${shape}型`}
-                  </button>
-                ))}
-              </div>
+              <NavIndicatorGroup<CagedShapeName | 'ALL'>
+                ariaLabel="CAGED 把位切换"
+                value={explore.selectedCagedShape}
+                onChange={(shape) =>
+                  updateExplore({
+                    selectedCagedShape: shape,
+                    overlayVoicingIndex: 0,
+                  })
+                }
+                className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                items={(['ALL', 'C', 'A', 'G', 'E', 'D'] as const).map((shape) => ({
+                  id: shape,
+                  content: shape === 'ALL' ? '全部' : `${shape}型`,
+                }))}
+                itemClassName={(isActive) =>
+                  `rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
+                    isActive
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`
+                }
+              />
             )}
 
             {explore.systemMode === '3nps' && (
-              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-                {npsResult.patterns.map((pat, idx) => (
-                  <button
-                    key={pat.index}
-                    type="button"
-                    onClick={() =>
-                      updateExplore({
-                        selectedNpsIndex: idx + 1,
-                        overlayVoicingIndex: 0,
-                      })
-                    }
-                    className={`rounded-lg px-2.5 py-1 text-[13px] font-semibold tabular-nums transition ${
-                      explore.selectedNpsIndex === idx + 1
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {npsResult.fallbackMode === '3nps'
+              <NavIndicatorGroup<string>
+                ariaLabel="3NPS 把位切换"
+                value={String(explore.selectedNpsIndex)}
+                onChange={(id) =>
+                  updateExplore({
+                    selectedNpsIndex: Number(id),
+                    overlayVoicingIndex: 0,
+                  })
+                }
+                measureKey={`${explore.scaleId}:${npsResult.patterns.length}`}
+                className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                items={npsResult.patterns.map((pat, idx) => ({
+                  id: String(idx + 1),
+                  content:
+                    npsResult.fallbackMode === '3nps'
                       ? `P${idx + 1} (${pat.minFret}-${pat.maxFret})`
-                      : `${pat.label}`}
-                  </button>
-                ))}
-              </div>
+                      : `${pat.label}`,
+                }))}
+                itemClassName={(isActive) =>
+                  `rounded-lg px-2.5 py-1 text-[13px] font-semibold tabular-nums transition ${
+                    isActive
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`
+                }
+              />
             )}
 
             {/* 和弦骨架叠加 */}
@@ -908,7 +930,9 @@ export function ExploreView() {
                   if (explore.overlayChordEnabled) stopProgression();
                   updateExplore({ overlayChordEnabled: !explore.overlayChordEnabled });
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-bold transition"
+                className={`ff-btn-tactile inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-bold ${
+                  explore.overlayChordEnabled ? 'ff-tone-emerald' : 'ff-tone-neutral'
+                }`}
                 style={
                   explore.overlayChordEnabled
                     ? {
@@ -944,7 +968,7 @@ export function ExploreView() {
                           stopProgression();
                           updateExplore({ selectedDiatonicDegree: null, overlayVoicingIndex: 0 });
                         }}
-                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[12px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                        className="ff-btn-tactile ff-tone-neutral rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[12px] font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                       >
                         切回自由和弦
                       </button>
@@ -994,7 +1018,7 @@ export function ExploreView() {
             <button
               type="button"
               onClick={handlePlayScale}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-border)]"
+              className="ff-btn-tactile ff-tone-accent inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent-border)]"
             >
               <Volume2 className="h-4 w-4" style={{ color: 'var(--accent-text)' }} />
               试听音阶
@@ -1004,7 +1028,7 @@ export function ExploreView() {
                 <button
                   type="button"
                   onClick={() => handlePlayChord(false)}
-                  className="rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
+                  className="ff-btn-tactile ff-tone-emerald rounded-xl border px-3 py-1.5 text-sm font-semibold"
                   style={{
                     backgroundColor: 'var(--tone-emerald-bg)',
                     borderColor: 'var(--tone-emerald-border)',
@@ -1016,7 +1040,7 @@ export function ExploreView() {
                 <button
                   type="button"
                   onClick={() => handlePlayChord(true)}
-                  className="rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
+                  className="ff-btn-tactile ff-tone-emerald rounded-xl border px-3 py-1.5 text-sm font-semibold"
                   style={{
                     backgroundColor: 'var(--tone-emerald-bg)',
                     borderColor: 'var(--tone-emerald-border)',
@@ -1049,7 +1073,7 @@ export function ExploreView() {
       </section>
 
       {/* 2. 主指板（绝对 C 位） */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5" data-tour="explore-fretboard">
         <FretboardSVG
           tuning={tuning}
           fretCount={settings.fretCount}
@@ -1205,7 +1229,7 @@ export function ExploreView() {
             <button
               type="button"
               onClick={handlePlayScale}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
+              className="ff-btn-tactile ff-tone-accent inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
             >
               <Volume2 className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} />
               <span>音阶</span>
@@ -1214,7 +1238,7 @@ export function ExploreView() {
               <button
                 type="button"
                 onClick={() => handlePlayChord(true)}
-                className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                className="ff-btn-tactile ff-tone-emerald rounded-lg border px-2.5 py-1 text-xs font-semibold"
                 style={{
                   backgroundColor: 'var(--tone-emerald-bg)',
                   borderColor: 'var(--tone-emerald-border)',

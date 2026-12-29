@@ -23,6 +23,7 @@ import type { AudioDeviceSnapshot } from '../../core/audio/audioDevices';
 import { MetronomeEngine, type TimeSignatureBeats } from '../../core/audio/metronome';
 import type { MicPitchMonitor } from '../../core/audio/micInput';
 import { formatMidiNoteName } from '../../core/music/notes';
+import { NavIndicatorGroup } from '../ui/NavIndicatorGroup';
 import { useAppStore, type AppTab } from '../../store/useAppStore';
 
 interface AudioControlDockProps {
@@ -309,7 +310,7 @@ export function AudioControlDock({
                 type="button"
                 onClick={onDismissNotice}
                 aria-label="关闭提示"
-                className="shrink-0 opacity-80 hover:opacity-100"
+                className="ff-btn-icon shrink-0 opacity-80 hover:opacity-100"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -331,7 +332,7 @@ export function AudioControlDock({
             type="button"
             onClick={() => setDockCollapsed(false)}
             aria-label="展开底栏"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md transition hover:border-[var(--accent-border)]"
+            className="ff-btn-tactile ff-tone-accent inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md hover:border-[var(--accent-border)]"
             style={{ backgroundColor: 'var(--bg-header)' }}
           >
             {(liveMic.active || metronomeRunning) && (
@@ -377,7 +378,7 @@ export function AudioControlDock({
               <button
                 type="button"
                 onClick={() => void onPromptStartMic(notice.actionDeviceId)}
-                className="rounded-lg border px-2.5 py-0.5 text-xs font-bold transition hover:opacity-90 sm:text-[13px]"
+                className="ff-btn-tactile ff-tone-emerald rounded-lg border px-2.5 py-0.5 text-xs font-bold hover:opacity-90 sm:text-[13px]"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-strong)',
@@ -391,7 +392,7 @@ export function AudioControlDock({
               type="button"
               onClick={onDismissNotice}
               aria-label="关闭提示"
-              className="rounded-md p-0.5 opacity-80 transition hover:opacity-100"
+              className="ff-btn-icon rounded-md p-0.5 opacity-80 hover:opacity-100"
             >
               <X className="h-4 w-4" />
             </button>
@@ -404,37 +405,46 @@ export function AudioControlDock({
         className="flex items-center justify-around gap-1 px-2 py-1.5 sm:hidden"
         aria-label="移动端主导航与音频控制"
       >
-        {(
-          [
-            { id: 'explore', label: '探索', icon: Compass },
-            { id: 'practice', label: '训练', icon: Target },
-            { id: 'analytics', label: '热力图', icon: BarChart3 },
-          ] as const
-        ).map(({ id, label, icon: Icon }) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelectTab(id)}
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition ${
-                active
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+        <div data-tour="mobile-nav" className="flex flex-[3]">
+          <NavIndicatorGroup<AppTab>
+            ariaLabel="移动端主导航"
+            value={activeTab}
+            onChange={(id) => onSelectTab(id)}
+            className="flex w-full items-center gap-1"
+          items={(
+            [
+              { id: 'explore', label: '探索', icon: Compass },
+              { id: 'practice', label: '训练', icon: Target },
+              { id: 'analytics', label: '热力图', icon: BarChart3 },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => ({
+            id,
+            content: (
+              <>
+                <Icon className="h-4 w-4" />
+                <span>{label}</span>
+              </>
+            ),
+          }))}
+          itemClassName={(active) =>
+            `flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition ${
+              active
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`
+          }
+        />
+        </div>
 
         <button
           type="button"
+          data-tour="mobile-audio-btn"
           onClick={() => setMobileSheetOpen(true)}
           aria-expanded={mobileSheetOpen}
           aria-label="打开音频与设备面板"
-          className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition"
+          className={`ff-btn-tactile relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold ${
+            liveMic.active ? 'ff-tone-emerald' : 'ff-tone-neutral'
+          }`}
           style={
             liveMic.active
               ? {
@@ -471,7 +481,7 @@ export function AudioControlDock({
           onClick={() => setDockCollapsed(true)}
           aria-label="收起底栏"
           title="收起底栏"
-          className="flex w-9 shrink-0 flex-col items-center justify-center rounded-xl py-2 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          className="ff-btn-icon flex w-9 shrink-0 flex-col items-center justify-center rounded-xl py-2 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
         >
           <ChevronDown className="h-4 w-4" />
         </button>
@@ -499,7 +509,7 @@ export function AudioControlDock({
                 type="button"
                 onClick={() => setMobileSheetOpen(false)}
                 aria-label="关闭音频面板"
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-secondary)]"
+                className="ff-btn-icon rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-secondary)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -510,7 +520,7 @@ export function AudioControlDock({
               <button
                 type="button"
                 onClick={() => void onMicToggle()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition"
+                className="ff-btn-cta ff-tone-emerald inline-flex shrink-0 items-center gap-1.5 border px-4 py-2 text-sm font-bold"
                 style={
                   liveMic.active
                     ? {
@@ -570,10 +580,10 @@ export function AudioControlDock({
                   type="button"
                   onClick={() => void toggleMetronome()}
                   aria-label={metronomeRunning ? '停止节拍器' : '启动节拍器'}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                  className={`ff-btn-tactile flex h-9 w-9 items-center justify-center rounded-xl ${
                     metronomeRunning
-                      ? 'bg-[var(--accent-primary)] text-white'
-                      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      ? 'ff-tone-accent bg-[var(--accent-primary)] text-white'
+                      : 'ff-tone-neutral bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                   }`}
                 >
                   {metronomeRunning ? (
@@ -607,7 +617,7 @@ export function AudioControlDock({
                 <button
                   type="button"
                   onClick={() => updateSettings({ bpm: Math.max(40, settings.bpm - 5) })}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
+                  className="ff-btn-icon rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
                   aria-label="降低BPM"
                 >
                   <Minus className="h-4 w-4" />
@@ -618,7 +628,7 @@ export function AudioControlDock({
                 <button
                   type="button"
                   onClick={() => updateSettings({ bpm: Math.min(200, settings.bpm + 5) })}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
+                  className="ff-btn-icon rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
                   aria-label="提高BPM"
                 >
                   <Plus className="h-4 w-4" />
@@ -644,7 +654,7 @@ export function AudioControlDock({
                 type="button"
                 aria-label={settings.muted ? '取消静音' : '静音'}
                 onClick={() => updateSettings({ muted: !settings.muted })}
-                className="rounded-lg p-1 text-[var(--text-secondary)]"
+                className="ff-btn-icon rounded-lg p-1 text-[var(--text-secondary)]"
               >
                 {settings.muted ? (
                   <VolumeX className="h-5 w-5 text-rose-500" />
@@ -678,13 +688,16 @@ export function AudioControlDock({
       )}
 
       {/* 平板与桌面端（>=640px）：严格单行零折行底栏 */}
-      <div className="mx-auto hidden max-w-7xl flex-nowrap items-center justify-between gap-2 px-4 py-2 sm:flex lg:gap-3 lg:px-6 lg:py-2.5">
+      <div
+        data-tour="desktop-audio-dock"
+        className="mx-auto hidden max-w-7xl flex-nowrap items-center justify-between gap-2 px-4 py-2 sm:flex lg:gap-3 lg:px-6 lg:py-2.5"
+      >
         {/* 左侧：持琴收音、设置弹层与紧凑调音表 */}
         <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
           <button
             type="button"
             onClick={() => void onMicToggle()}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-sm font-semibold transition lg:px-3.5 lg:py-2"
+            className="ff-btn-cta ff-tone-emerald inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border px-3.5 py-1.5 text-sm font-semibold lg:px-4 lg:py-2"
             style={
               liveMic.active
                 ? {
@@ -711,10 +724,10 @@ export function AudioControlDock({
               aria-expanded={micMenuOpen}
               aria-label="音频输入输出设备设置"
               title={liveMic.activeDeviceLabel || '音频输入输出设备设置'}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-sm font-semibold transition lg:py-2 ${
+              className={`ff-btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-sm font-semibold lg:py-2 ${
                 micMenuOpen
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                  ? 'ff-tone-accent border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'ff-tone-neutral border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Settings2 className="h-4 w-4" />
@@ -811,10 +824,10 @@ export function AudioControlDock({
               type="button"
               onClick={() => void toggleMetronome()}
               aria-label={metronomeRunning ? '停止节拍器' : '启动节拍器'}
-              className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+              className={`ff-btn-tactile flex h-7 w-7 items-center justify-center rounded-lg ${
                 metronomeRunning
-                  ? 'bg-[var(--accent-primary)] text-white'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:opacity-90'
+                  ? 'ff-tone-accent bg-[var(--accent-primary)] text-white'
+                  : 'ff-tone-neutral bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:opacity-90'
               }`}
             >
               {metronomeRunning ? (
@@ -838,7 +851,7 @@ export function AudioControlDock({
             <button
               type="button"
               onClick={() => updateSettings({ bpm: Math.max(40, settings.bpm - 5) })}
-              className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="ff-btn-icon rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               aria-label="降低BPM"
             >
               <Minus className="h-3.5 w-3.5" />
@@ -849,7 +862,7 @@ export function AudioControlDock({
             <button
               type="button"
               onClick={() => updateSettings({ bpm: Math.min(200, settings.bpm + 5) })}
-              className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="ff-btn-icon rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               aria-label="提高BPM"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -883,7 +896,7 @@ export function AudioControlDock({
               type="button"
               aria-label={settings.muted ? '取消静音' : '静音'}
               onClick={() => updateSettings({ muted: !settings.muted })}
-              className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="ff-btn-icon rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
             >
               {settings.muted ? (
                 <VolumeX className="h-4.5 w-4.5 text-rose-500" />
@@ -910,7 +923,7 @@ export function AudioControlDock({
             onClick={() => setDockCollapsed(true)}
             aria-label="收起底栏"
             title="收起底栏"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            className="ff-btn-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
             <ChevronDown className="h-4 w-4" />
           </button>

@@ -4,6 +4,7 @@ import type { FretPosition, StringIndex, TuningPreset } from '../../core/music/t
 import type { MobileOrientationMode } from '../../core/training/types';
 import { formatMidiNoteName, makePositionKey } from '../../core/music/notes';
 import { computeScrollLeftForRange, resolveFretboardViewportMode } from './fretboardLayout';
+import { NavIndicatorGroup } from '../ui/NavIndicatorGroup';
 
 export interface FretboardMarker {
   stringIndex: StringIndex;
@@ -266,32 +267,24 @@ export function FretboardSVG({
       {showOrientationControls && (onChangeOrientationMode || onOpenRotatedOverlay) && (
         <div className="mb-2 flex items-center justify-between gap-2 lg:hidden">
           {onChangeOrientationMode ? (
-            <div
+            <NavIndicatorGroup<MobileOrientationMode>
+              ariaLabel="移动端指板方向模式"
+              value={orientationMode}
+              onChange={(id) => onChangeOrientationMode(id)}
               className="flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
-              role="group"
-              aria-label="移动端指板方向模式"
-            >
-              {(
-                [
-                  { id: 'auto', label: '自动' },
-                  { id: 'portrait', label: '竖屏' },
-                  { id: 'landscape', label: '横屏' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChangeOrientationMode(opt.id)}
-                  className={`rounded-md px-2 py-1 font-bold transition ${
-                    orientationMode === opt.id
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+              items={[
+                { id: 'auto', content: '自动' },
+                { id: 'portrait', content: '竖屏' },
+                { id: 'landscape', content: '横屏' },
+              ]}
+              itemClassName={(isActive) =>
+                `rounded-md px-2 py-1 font-bold transition ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            />
           ) : (
             <span />
           )}
@@ -300,7 +293,7 @@ export function FretboardSVG({
             <button
               type="button"
               onClick={onOpenRotatedOverlay}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold transition hover:opacity-90"
+              className="ff-btn-tactile ff-tone-accent inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold hover:opacity-90"
               style={{ color: 'var(--accent-text)' }}
             >
               <RotateCw className="h-3.5 w-3.5" />
@@ -318,7 +311,7 @@ export function FretboardSVG({
             aria-label="向左移动把位"
             disabled={effectiveStart <= 0}
             onClick={() => setWindowStart((v) => Math.max(0, v - 2))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:opacity-35"
+            className="ff-btn-icon flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:opacity-35"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -328,7 +321,7 @@ export function FretboardSVG({
                 key={p.start}
                 type="button"
                 onClick={() => setWindowStart(p.start)}
-                className={`whitespace-nowrap rounded-lg px-2.5 py-1 font-semibold tabular-nums transition ${
+                className={`ff-btn-chip ff-tone-accent whitespace-nowrap rounded-lg border border-transparent px-2.5 py-1 font-semibold tabular-nums ${
                   effectiveStart === p.start
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
@@ -343,7 +336,7 @@ export function FretboardSVG({
             aria-label="向右移动把位"
             disabled={effectiveEnd >= fretCount}
             onClick={() => setWindowStart((v) => Math.min(fretCount - windowSpan + 1, v + 2))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:opacity-35"
+            className="ff-btn-icon flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:opacity-35"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

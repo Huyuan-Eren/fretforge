@@ -29,7 +29,7 @@ export function OnboardingModal({ onSelect, onDismiss }: OnboardingModalProps) {
             type="button"
             onClick={onDismiss}
             aria-label="跳过并默认进入新手档"
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            className="ff-btn-icon rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -41,7 +41,7 @@ export function OnboardingModal({ onSelect, onDismiss }: OnboardingModalProps) {
               key={lvl.id}
               type="button"
               onClick={() => onSelect(lvl.id)}
-              className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4 text-left transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] sm:p-5"
+              className="ff-btn-card flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] sm:p-5"
             >
               <span
                 className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-[13px] font-bold ${lvl.badgeClass}`}

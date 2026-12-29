@@ -207,6 +207,48 @@ describe('JSON 备份导入导出', () => {
     );
     expect(legacy.settings.mobileOrientation).toBe('auto');
     expect(legacy.settings.collapsedCards).toEqual({});
+    expect(legacy.settings.completedTours).toEqual({
+      explore: false,
+      practice: false,
+      analytics: false,
+    });
+  });
+
+  it('completedTours 对老用户免打扰升级、对新用户默认未看并过滤非法字段', () => {
+    const legacyOnboarded = importBackupJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        memoryStats: {},
+        sessions: [],
+        settings: { hasCompletedOnboarding: true },
+        customTunings: [],
+      }),
+    );
+    expect(legacyOnboarded.settings.completedTours).toEqual({
+      explore: true,
+      practice: true,
+      analytics: true,
+    });
+
+    const sanitized = importBackupJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        memoryStats: {},
+        sessions: [],
+        settings: {
+          hasCompletedOnboarding: true,
+          completedTours: { explore: true, practice: 'invalid', analytics: false },
+        },
+        customTunings: [],
+      }),
+    );
+    expect(sanitized.settings.completedTours).toEqual({
+      explore: true,
+      practice: false,
+      analytics: false,
+    });
   });
 });
 

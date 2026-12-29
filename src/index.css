@@ -24,6 +24,11 @@
   --accent-border: rgba(217, 119, 54, 0.45);
   --accent-text: #f3a46c;
 
+  /* 导航与分段控件墨滴指示器（暖黑琴房自适应微光） */
+  --nav-ink-bg: linear-gradient(180deg, #f7b267 0%, #d97736 100%);
+  --nav-ink-glow: drop-shadow(0 0 3.5px rgba(243, 156, 79, 0.85))
+    drop-shadow(0 0 9px rgba(217, 119, 54, 0.52));
+
   /* 语义状态色（双主题可读） */
   --tone-emerald-bg: rgba(16, 185, 129, 0.15);
   --tone-emerald-border: rgba(16, 185, 129, 0.42);
@@ -40,6 +45,34 @@
   --tone-rose-bg: rgba(244, 63, 94, 0.15);
   --tone-rose-border: rgba(244, 63, 94, 0.42);
   --tone-rose-text: #fda4af;
+
+  /* 长按确认删除按钮（暖黑琴房自适应危险红） */
+  --hold-delete-idle-bg: rgba(244, 63, 94, 0.08);
+  --hold-delete-idle-border: rgba(244, 63, 94, 0.34);
+  --hold-delete-idle-text: #fda4af;
+  --hold-delete-holding-bg: rgba(244, 63, 94, 0.18);
+  --hold-delete-holding-border: rgba(251, 113, 133, 0.68);
+  --hold-delete-holding-text: #ffe4e6;
+  --hold-delete-ring-track: rgba(244, 63, 94, 0.18);
+  --hold-delete-ring-stroke: #fb7185;
+  --hold-delete-ring-glow: drop-shadow(0 0 4px rgba(251, 113, 133, 0.62));
+  --hold-delete-focus: #fb7185;
+
+  /* 四档按钮微光与按压令牌（暖黑琴房） */
+  --btn-cta-active-bg: #b85c22;
+  --btn-glow-accent: 0 0 18px rgba(243, 156, 79, 0.48), 0 4px 12px rgba(217, 119, 54, 0.34);
+  --btn-glow-emerald: 0 0 18px rgba(52, 211, 153, 0.42), 0 4px 12px rgba(16, 185, 129, 0.28);
+  --btn-glow-rose: 0 0 18px rgba(251, 113, 133, 0.44), 0 4px 12px rgba(244, 63, 94, 0.28);
+  --btn-glow-soft-accent: 0 0 12px rgba(217, 119, 54, 0.28);
+  --btn-glow-soft-emerald: 0 0 12px rgba(16, 185, 129, 0.28);
+  --btn-glow-soft-cyan: 0 0 12px rgba(6, 182, 212, 0.26);
+  --btn-glow-soft-rose: 0 0 12px rgba(244, 63, 94, 0.28);
+  --btn-glow-neutral: 0 0 12px rgba(244, 239, 230, 0.12), 0 3px 10px rgba(0, 0, 0, 0.35);
+  --btn-card-glow: 0 8px 22px rgba(0, 0, 0, 0.36), 0 0 14px rgba(217, 119, 54, 0.16);
+
+  /* 新手气泡引导聚光灯（暖黑琴房） */
+  --tour-backdrop: rgba(8, 7, 6, 0.72);
+  --tour-ring-glow: 0 0 0 1px rgba(243, 156, 79, 0.36), 0 0 22px rgba(217, 119, 54, 0.52);
 
   /* 语义化音程色标（高饱和度严格收敛于指板） */
   --note-root: #e56b26;
@@ -82,6 +115,10 @@
   --accent-border: rgba(194, 94, 26, 0.42);
   --accent-text: #9e470e;
 
+  --nav-ink-bg: linear-gradient(180deg, #d97736 0%, #b45314 100%);
+  --nav-ink-glow: drop-shadow(0 0 2.5px rgba(194, 94, 26, 0.5))
+    drop-shadow(0 0 7px rgba(194, 94, 26, 0.25));
+
   --tone-emerald-bg: rgba(5, 150, 105, 0.11);
   --tone-emerald-border: rgba(5, 150, 105, 0.38);
   --tone-emerald-text: #047857;
@@ -97,6 +134,31 @@
   --tone-rose-bg: rgba(190, 18, 60, 0.1);
   --tone-rose-border: rgba(190, 18, 60, 0.36);
   --tone-rose-text: #be123c;
+
+  --hold-delete-idle-bg: rgba(190, 18, 60, 0.06);
+  --hold-delete-idle-border: rgba(190, 18, 60, 0.32);
+  --hold-delete-idle-text: #be123c;
+  --hold-delete-holding-bg: rgba(225, 29, 72, 0.14);
+  --hold-delete-holding-border: rgba(225, 29, 72, 0.62);
+  --hold-delete-holding-text: #9f1239;
+  --hold-delete-ring-track: rgba(190, 18, 60, 0.15);
+  --hold-delete-ring-stroke: #e11d48;
+  --hold-delete-ring-glow: drop-shadow(0 0 3px rgba(225, 29, 72, 0.38));
+  --hold-delete-focus: #e11d48;
+
+  --btn-cta-active-bg: #8f420e;
+  --btn-glow-accent: 0 0 13px rgba(194, 94, 26, 0.32), 0 3px 10px rgba(194, 94, 26, 0.2);
+  --btn-glow-emerald: 0 0 12px rgba(5, 150, 105, 0.28), 0 3px 9px rgba(5, 150, 105, 0.18);
+  --btn-glow-rose: 0 0 12px rgba(225, 29, 72, 0.28), 0 3px 9px rgba(190, 18, 60, 0.18);
+  --btn-glow-soft-accent: 0 0 9px rgba(194, 94, 26, 0.18);
+  --btn-glow-soft-emerald: 0 0 9px rgba(5, 150, 105, 0.18);
+  --btn-glow-soft-cyan: 0 0 9px rgba(14, 116, 144, 0.16);
+  --btn-glow-soft-rose: 0 0 9px rgba(190, 18, 60, 0.16);
+  --btn-glow-neutral: 0 0 10px rgba(194, 94, 26, 0.14), 0 3px 8px rgba(29, 26, 22, 0.08);
+  --btn-card-glow: 0 8px 18px rgba(29, 26, 22, 0.08), 0 0 12px rgba(194, 94, 26, 0.12);
+
+  --tour-backdrop: rgba(24, 20, 16, 0.56);
+  --tour-ring-glow: 0 0 0 1px rgba(194, 94, 26, 0.34), 0 0 16px rgba(194, 94, 26, 0.34);
 
   --fret-frame-bg: #fffdf9;
   --fret-open-zone: #24201c;
@@ -250,4 +312,260 @@ body {
 
 .animate-shake {
   animation: shake 0.32s ease-in-out;
+}
+
+/* 圆形遮罩主题揭示（View Transitions API） */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* 导航滑动与墨滴相连指示器 */
+.fc-nav-indicator-bar {
+  position: absolute;
+  left: var(--ni-left, 0px);
+  width: var(--ni-width, 0px);
+  top: var(--ni-top, 0px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.fc-nav-indicator-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--nav-ink-bg, var(--accent-primary));
+}
+
+.fc-nav-indicator-tab:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.fc-nav-indicator-tab[data-swipe-preview="true"] {
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-nav-indicator-bar {
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* 长按确认删除按钮 */
+.fc-hold-delete-btn {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.fc-hold-delete-btn:focus-visible {
+  outline: 2px solid var(--hold-delete-focus);
+  outline-offset: 3px;
+}
+
+.fc-hold-delete-svg {
+  transition: opacity 160ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-hold-delete-btn,
+  .fc-hold-delete-svg {
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* 全站四档分层微光弹压按钮体系 */
+.ff-btn-cta,
+.ff-btn-tactile,
+.ff-btn-chip,
+.ff-btn-card,
+.ff-btn-icon {
+  cursor: pointer;
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    color 200ms ease;
+}
+
+.ff-btn-cta {
+  border-radius: 9999px;
+  --ff-btn-glow: var(--btn-glow-accent);
+}
+
+.ff-btn-cta-accent {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.ff-btn-tactile {
+  --ff-btn-glow: var(--btn-glow-neutral);
+}
+
+.ff-btn-chip {
+  --ff-btn-glow: var(--btn-glow-soft-accent);
+}
+
+.ff-btn-cta.ff-tone-accent {
+  --ff-btn-glow: var(--btn-glow-accent);
+}
+
+.ff-btn-cta.ff-tone-emerald {
+  --ff-btn-glow: var(--btn-glow-emerald);
+}
+
+.ff-btn-cta.ff-tone-rose {
+  --ff-btn-glow: var(--btn-glow-rose);
+}
+
+.ff-btn-tactile.ff-tone-accent,
+.ff-btn-chip.ff-tone-accent {
+  --ff-btn-glow: var(--btn-glow-soft-accent);
+}
+
+.ff-btn-tactile.ff-tone-emerald,
+.ff-btn-chip.ff-tone-emerald {
+  --ff-btn-glow: var(--btn-glow-soft-emerald);
+}
+
+.ff-btn-tactile.ff-tone-cyan,
+.ff-btn-chip.ff-tone-cyan {
+  --ff-btn-glow: var(--btn-glow-soft-cyan);
+}
+
+.ff-btn-tactile.ff-tone-rose,
+.ff-btn-chip.ff-tone-rose {
+  --ff-btn-glow: var(--btn-glow-soft-rose);
+}
+
+.ff-btn-tactile.ff-tone-neutral,
+.ff-btn-chip.ff-tone-neutral {
+  --ff-btn-glow: var(--btn-glow-neutral);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ff-btn-cta-accent:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--accent-hover);
+  }
+
+  .ff-btn-cta:hover:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(1.035);
+    box-shadow: var(--ff-btn-glow);
+  }
+
+  .ff-btn-tactile:hover:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(1.02);
+    box-shadow: var(--ff-btn-glow);
+  }
+
+  .ff-btn-chip:hover:not(:disabled):not([aria-disabled="true"]) {
+    border-color: var(--border-strong);
+    box-shadow: var(--ff-btn-glow);
+  }
+
+  .ff-btn-card:hover:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(-2px);
+    box-shadow: var(--btn-card-glow);
+  }
+}
+
+.ff-btn-cta-accent:active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--btn-cta-active-bg);
+}
+
+.ff-btn-cta:active:not(:disabled):not([aria-disabled="true"]),
+.ff-btn-tactile:active:not(:disabled):not([aria-disabled="true"]) {
+  transition-duration: 110ms;
+  transform: scale(0.97);
+  box-shadow: none;
+}
+
+.ff-btn-chip:active:not(:disabled):not([aria-disabled="true"]) {
+  transition-duration: 110ms;
+  transform: scale(0.96);
+  box-shadow: none;
+}
+
+.ff-btn-card:active:not(:disabled):not([aria-disabled="true"]) {
+  transition-duration: 110ms;
+  transform: scale(0.99);
+  box-shadow: none;
+}
+
+.ff-btn-icon:active:not(:disabled):not([aria-disabled="true"]) {
+  transition-duration: 110ms;
+  transform: scale(0.93);
+}
+
+.ff-btn-cta:focus-visible,
+.ff-btn-tactile:focus-visible,
+.ff-btn-chip:focus-visible,
+.ff-btn-card:focus-visible,
+.ff-btn-icon:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.ff-btn-cta:disabled,
+.ff-btn-tactile:disabled,
+.ff-btn-chip:disabled,
+.ff-btn-card:disabled,
+.ff-btn-icon:disabled,
+.ff-btn-cta[aria-disabled="true"],
+.ff-btn-tactile[aria-disabled="true"],
+.ff-btn-chip[aria-disabled="true"],
+.ff-btn-card[aria-disabled="true"],
+.ff-btn-icon[aria-disabled="true"] {
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-btn-cta,
+  .ff-btn-tactile,
+  .ff-btn-chip,
+  .ff-btn-card,
+  .ff-btn-icon {
+    transform: none !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* 新手气泡引导聚光灯与气泡动画 */
+.fc-tour-spotlight-ring {
+  left: 0;
+  top: 0;
+  will-change: transform, width, height;
+}
+
+@keyframes fc-tour-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--tour-enter-x, 0px), var(--tour-enter-y, 6px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.fc-tour-popover-enter {
+  animation: fc-tour-popover-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-tour-popover-enter {
+    animation: none !important;
+  }
 }

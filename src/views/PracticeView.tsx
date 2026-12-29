@@ -20,6 +20,7 @@ import {
 import { FretboardSVG, type FretboardMarker } from '../components/fretboard/FretboardSVG';
 import { RotatedFretboardModal } from '../components/fretboard/RotatedFretboardModal';
 import { CardCollapseButton, useCardCollapsed } from '../components/ui/CollapsibleCard';
+import { NavIndicatorGroup } from '../components/ui/NavIndicatorGroup';
 import { TheoryGuideCard } from '../components/theory/TheoryGuideCard';
 import { applyMobileOrientation } from '../core/ui/orientation';
 import {
@@ -86,6 +87,12 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
   );
 
   const [phase, setPhase] = useState<SessionPhase>('setup');
+  const setPracticePhase = useAppStore((s) => s.setPracticePhase);
+
+  useEffect(() => {
+    setPracticePhase(phase);
+    return () => setPracticePhase('setup');
+  }, [phase, setPracticePhase]);
   const [setupTab, setSetupTab] = useState<SetupTab>('packs');
   const [activeConfig, setActiveConfig] = useState(drillConfig);
   const [question, setQuestion] = useState<DrillQuestion | null>(null);
@@ -552,7 +559,10 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
     return (
       <div className="space-y-3.5 sm:space-y-5">
         {/* 档位进度条卡片 */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 shadow-sm sm:px-5 sm:py-3.5">
+        <section
+          data-tour="practice-readiness"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 shadow-sm sm:px-5 sm:py-3.5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${tierMeta.badgeClass}`}>
@@ -573,7 +583,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                 <button
                   type="button"
                   onClick={() => setProficiencyLevel(readiness.nextTier!, true)}
-                  className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-sm font-bold text-white transition hover:bg-[var(--accent-hover)]"
+                  className="ff-btn-cta ff-btn-cta-accent ff-tone-accent inline-flex items-center gap-1 px-4 py-1.5 text-sm font-bold"
                 >
                   升至 {getProficiencyMeta(readiness.nextTier).shortLabel}档{' '}
                   <ArrowUpRight className="h-4 w-4" />
@@ -610,74 +620,94 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
 
         {/* 二级子页签 + 作答方式快切 */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
+          <div data-tour="practice-setup-tabs">
+          <NavIndicatorGroup<SetupTab>
+            ariaLabel="训练配置模式"
+            value={setupTab}
+            onChange={(id) => setSetupTab(id)}
             className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
-            role="tablist"
-            aria-label="训练配置模式"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={setupTab === 'packs'}
-              onClick={() => setSetupTab('packs')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold transition ${
-                setupTab === 'packs'
-                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+            items={[
+              {
+                id: 'packs',
+                content: (
+                  <>
+                    <Layers className="h-4 w-4" /> 精选阶梯与专攻
+                  </>
+                ),
+              },
+              {
+                id: 'custom',
+                content: (
+                  <>
+                    <SlidersHorizontal className="h-4 w-4" /> 自由定制参数
+                  </>
+                ),
+              },
+            ]}
+            itemClassName={(isActive) =>
+              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold transition ${
+                isActive
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Layers className="h-4 w-4" /> 精选阶梯与专攻
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={setupTab === 'custom'}
-              onClick={() => setSetupTab('custom')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold transition ${
-                setupTab === 'custom'
-                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" /> 自由定制参数
-            </button>
+              }`
+            }
+          />
           </div>
 
-          <div className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 text-sm">
-            <button
-              type="button"
-              onClick={() => updateDrillConfig({ inputMode: 'click' })}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold transition ${
-                drillConfig.inputMode === 'click'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--border-strong)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <MousePointerClick className="h-4 w-4" /> 无琴点击
-            </button>
-            <button
-              type="button"
-              onClick={() => updateDrillConfig({ inputMode: 'mic' })}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold transition"
-              style={
-                drillConfig.inputMode === 'mic'
-                  ? {
-                      backgroundColor: 'var(--tone-emerald-bg)',
-                      color: 'var(--tone-emerald-text)',
-                      border: '1px solid var(--tone-emerald-border)',
-                    }
-                  : { color: 'var(--text-muted)' }
-              }
-            >
-              <Mic className="h-4 w-4" /> 持琴麦克风
-            </button>
+          <div data-tour="practice-input-mode">
+          <NavIndicatorGroup<'click' | 'mic'>
+            ariaLabel="作答方式"
+            value={drillConfig.inputMode}
+            onChange={(id) => updateDrillConfig({ inputMode: id })}
+            className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 text-sm"
+            items={[
+              {
+                id: 'click',
+                content: (
+                  <>
+                    <MousePointerClick className="h-4 w-4" /> 无琴点击
+                  </>
+                ),
+              },
+              {
+                id: 'mic',
+                content: (
+                  <>
+                    <Mic className="h-4 w-4" /> 持琴麦克风
+                  </>
+                ),
+              },
+            ]}
+            itemClassName={(isActive, item) =>
+              item.id === 'mic'
+                ? 'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold transition'
+                : `inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold transition ${
+                    isActive
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--border-strong)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`
+            }
+            itemStyle={(isActive, item) => {
+              if (item.id !== 'mic') return undefined;
+              return isActive
+                ? {
+                    backgroundColor: 'var(--tone-emerald-bg)',
+                    color: 'var(--tone-emerald-text)',
+                    border: '1px solid var(--tone-emerald-border)',
+                  }
+                : { color: 'var(--text-muted)' };
+            }}
+          />
           </div>
         </div>
 
         {/* 子页签 1：精选阶梯练习包 + 智能 SRS 薄弱专攻 */}
         {setupTab === 'packs' && (
           <div className="space-y-4 sm:space-y-5">
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+            <section
+              data-tour="practice-packs"
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5"
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
                   阶梯练习包（{tierPacks.length}）
@@ -694,7 +724,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                       onClick={() =>
                         void startSession(buildPackConfig(pack, drillConfig.inputMode, drillConfig))
                       }
-                      className="flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4 text-left transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] sm:p-5"
+                      className="ff-btn-card flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] sm:p-5"
                     >
                       <span
                         className="rounded-lg px-2.5 py-0.5 text-[13px] font-bold"
@@ -724,7 +754,10 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               )}
             </section>
 
-            <section className="rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-5">
+            <section
+              data-tour="practice-smart-focus"
+              className="rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-5"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-1.5">
                   <div
@@ -756,7 +789,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                       onClick={() =>
                         void startSession(buildSmartFocusConfig(memoryStats, drillConfig, 'click', tier))
                       }
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
+                      className="ff-btn-cta ff-btn-cta-accent ff-tone-accent inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold shadow-sm"
                     >
                       <MousePointerClick className="h-4 w-4" /> 无琴刷题专攻
                     </button>
@@ -765,7 +798,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                       onClick={() =>
                         void startSession(buildSmartFocusConfig(memoryStats, drillConfig, 'mic', tier))
                       }
-                      className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-bold transition hover:opacity-90"
+                      className="ff-btn-cta ff-tone-emerald inline-flex items-center gap-1.5 border px-5 py-2.5 text-sm font-bold hover:opacity-95"
                       style={{
                         backgroundColor: 'var(--tone-emerald-bg)',
                         borderColor: 'var(--tone-emerald-border)',
@@ -791,7 +824,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                   <button
                     type="button"
                     onClick={() => void startSession(drillConfig)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-xs font-bold text-white hover:bg-[var(--accent-hover)]"
+                    className="ff-btn-cta ff-btn-cta-accent ff-tone-accent inline-flex items-center gap-1 px-3.5 py-1 text-xs font-bold"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" /> 开始训练
                   </button>
@@ -804,29 +837,25 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
             {/* 核心题型 */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-[var(--text-secondary)]">核心题型</label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {(
-                  [
-                    { id: 'note', label: '单音定位 / 认音' },
-                    { id: 'interval', label: '音程推算' },
-                    { id: 'chord', label: '和弦构成' },
-                    { id: 'scale', label: '音阶 / 调式' },
-                  ] as const
-                ).map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => updateDrillConfig({ category: cat.id as DrillCategory })}
-                    className={`rounded-xl border py-3 text-sm font-bold transition ${
-                      drillConfig.category === cat.id
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
+              <NavIndicatorGroup<DrillCategory>
+                ariaLabel="核心题型"
+                value={drillConfig.category}
+                onChange={(id) => updateDrillConfig({ category: id })}
+                className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1.5 sm:grid-cols-4"
+                items={[
+                  { id: 'note', content: '单音定位 / 认音' },
+                  { id: 'interval', content: '音程推算' },
+                  { id: 'chord', content: '和弦构成' },
+                  { id: 'scale', content: '音阶 / 调式' },
+                ]}
+                itemClassName={(isActive) =>
+                  `rounded-xl border py-2.5 text-sm font-bold transition ${
+                    isActive
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-text)] shadow-sm'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                  }`
+                }
+              />
             </div>
 
             {/* 题型子选项 */}
@@ -835,23 +864,23 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                 {drillConfig.inputMode === 'click' && (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-[var(--text-secondary)]">单音子模式：</span>
-                    {[
-                      { id: 'find-fret', label: '按音找位' },
-                      { id: 'name-note', label: '看位认音名' },
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => updateDrillConfig({ noteSubMode: m.id as NoteSubMode })}
-                        className={`rounded-xl border px-3.5 py-1.5 text-sm font-semibold transition ${
-                          drillConfig.noteSubMode === m.id
-                            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
+                    <NavIndicatorGroup<NoteSubMode>
+                      ariaLabel="单音子模式"
+                      value={drillConfig.noteSubMode}
+                      onChange={(id) => updateDrillConfig({ noteSubMode: id })}
+                      className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                      items={[
+                        { id: 'find-fret', content: '按音找位' },
+                        { id: 'name-note', content: '看位认音名' },
+                      ]}
+                      itemClassName={(isActive) =>
+                        `rounded-lg px-3 py-1 text-sm font-semibold transition ${
+                          isActive
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`
+                      }
+                    />
                   </div>
                 )}
                 <label
@@ -904,7 +933,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                             : [...drillConfig.intervalSemitones, iv.semitones];
                           if (next.length > 0) updateDrillConfig({ intervalSemitones: next });
                         }}
-                        className="rounded-lg border px-3 py-1.5 text-sm font-semibold transition"
+                        className={`ff-btn-chip rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+                          active ? 'ff-tone-cyan' : 'ff-tone-neutral'
+                        }`}
                         style={
                           active
                             ? {
@@ -1007,7 +1038,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                                   : [...currentShapes, shape];
                                 if (next.length > 0) updateDrillConfig({ cagedShapes: next });
                               }}
-                              className="rounded-lg border px-2.5 py-1 text-sm font-bold transition"
+                              className={`ff-btn-chip rounded-lg border px-2.5 py-1 text-sm font-bold ${
+                                active ? 'ff-tone-cyan' : 'ff-tone-neutral'
+                              }`}
                               style={
                                 active
                                   ? {
@@ -1032,37 +1065,28 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                         <span className="text-sm font-semibold text-[var(--text-secondary)]">
                           出题节奏：
                         </span>
-                        {(
-                          [
-                            { id: 'chain', label: '同和弦串练' },
-                            { id: 'random', label: '随机混抽' },
-                          ] as const
-                        ).map((opt) => {
-                          const active = (drillConfig.cagedOrderMode ?? 'chain') === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => updateDrillConfig({ cagedOrderMode: opt.id })}
-                              className="rounded-lg border px-3 py-1 text-sm font-semibold transition"
-                              style={
-                                active
-                                  ? {
-                                      backgroundColor: 'var(--tone-emerald-bg)',
-                                      borderColor: 'var(--tone-emerald-border)',
-                                      color: 'var(--tone-emerald-text)',
-                                    }
-                                  : {
-                                      backgroundColor: 'var(--bg-surface)',
-                                      borderColor: 'var(--border-subtle)',
-                                      color: 'var(--text-muted)',
-                                    }
-                              }
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
+                        <NavIndicatorGroup<'chain' | 'random'>
+                          ariaLabel="CAGED 出题节奏"
+                          value={drillConfig.cagedOrderMode ?? 'chain'}
+                          onChange={(id) => updateDrillConfig({ cagedOrderMode: id })}
+                          className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+                          items={[
+                            { id: 'chain', content: '同和弦串练' },
+                            { id: 'random', content: '随机混抽' },
+                          ]}
+                          itemClassName={() => 'rounded-lg px-3 py-1 text-sm font-semibold transition'}
+                          itemStyle={(active) =>
+                            active
+                              ? {
+                                  backgroundColor: 'var(--tone-emerald-bg)',
+                                  border: '1px solid var(--tone-emerald-border)',
+                                  color: 'var(--tone-emerald-text)',
+                                }
+                              : {
+                                  color: 'var(--text-muted)',
+                                }
+                          }
+                        />
                       </div>
                     </div>
 
@@ -1123,7 +1147,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                             : [...drillConfig.chordIds, c.id];
                           if (next.length > 0) updateDrillConfig({ chordIds: next });
                         }}
-                        className="rounded-lg border px-3 py-1.5 text-sm font-semibold transition"
+                        className={`ff-btn-chip rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+                          active ? 'ff-tone-emerald' : 'ff-tone-neutral'
+                        }`}
                         style={
                           active
                             ? {
@@ -1150,32 +1176,28 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-[var(--text-secondary)]">音阶子模式：</span>
-                  {[
-                    { id: 'characteristic', label: '调式特征音狙击' },
-                    { id: 'fill-box', label: 'CAGED 把位盲填' },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => updateDrillConfig({ scaleSubMode: m.id as ScaleSubMode })}
-                      className="rounded-xl border px-3.5 py-1.5 text-sm font-semibold transition"
-                      style={
-                        drillConfig.scaleSubMode === m.id
-                          ? {
-                              backgroundColor: 'var(--tone-amber-bg)',
-                              borderColor: 'var(--tone-amber-border)',
-                              color: 'var(--tone-amber-text)',
-                            }
-                          : {
-                              backgroundColor: 'var(--bg-inset)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-secondary)',
-                            }
-                      }
-                    >
-                      {m.label}
-                    </button>
-                  ))}
+                  <NavIndicatorGroup<ScaleSubMode>
+                    ariaLabel="音阶子模式"
+                    value={drillConfig.scaleSubMode}
+                    onChange={(id) => updateDrillConfig({ scaleSubMode: id })}
+                    className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                    items={[
+                      { id: 'characteristic', content: '调式特征音狙击' },
+                      { id: 'fill-box', content: 'CAGED 把位盲填' },
+                    ]}
+                    itemClassName={() => 'rounded-lg px-3 py-1 text-sm font-semibold transition'}
+                    itemStyle={(active) =>
+                      active
+                        ? {
+                            backgroundColor: 'var(--tone-amber-bg)',
+                            border: '1px solid var(--tone-amber-border)',
+                            color: 'var(--tone-amber-text)',
+                          }
+                        : {
+                            color: 'var(--text-secondary)',
+                          }
+                    }
+                  />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {tierScales.map((s) => {
@@ -1190,7 +1212,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                             : [...drillConfig.scaleIds, s.id];
                           if (next.length > 0) updateDrillConfig({ scaleIds: next });
                         }}
-                        className="rounded-lg border px-3 py-1.5 text-sm font-semibold transition"
+                        className={`ff-btn-chip rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+                          active ? 'ff-tone-accent' : 'ff-tone-neutral'
+                        }`}
                         style={
                           active
                             ? {
@@ -1222,7 +1246,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     <button
                       type="button"
                       onClick={() => updateDrillConfig({ strings: [0, 1, 2, 3, 4, 5] })}
-                      className="hover:underline"
+                      className="ff-btn-icon rounded px-1 hover:underline"
                       style={{ color: 'var(--tone-cyan-text)' }}
                     >
                       全选
@@ -1230,7 +1254,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     <button
                       type="button"
                       onClick={() => updateDrillConfig({ strings: [4, 5] })}
-                      className="hover:underline"
+                      className="ff-btn-icon rounded px-1 hover:underline"
                       style={{ color: 'var(--tone-cyan-text)' }}
                     >
                       5/6弦
@@ -1238,7 +1262,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     <button
                       type="button"
                       onClick={() => updateDrillConfig({ strings: [0, 1, 2] })}
-                      className="hover:underline"
+                      className="ff-btn-icon rounded px-1 hover:underline"
                       style={{ color: 'var(--tone-cyan-text)' }}
                     >
                       1/2/3弦
@@ -1251,7 +1275,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                       key={s}
                       type="button"
                       onClick={() => toggleString(s)}
-                      className="rounded-xl border py-2 text-sm font-bold tabular-nums transition"
+                      className={`ff-btn-chip rounded-xl border py-2 text-sm font-bold tabular-nums ${
+                        drillConfig.strings.includes(s) ? 'ff-tone-accent' : 'ff-tone-neutral'
+                      }`}
                       style={
                         drillConfig.strings.includes(s)
                           ? {
@@ -1326,7 +1352,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                       key={r.id}
                       type="button"
                       onClick={() => toggleRoot(r.id)}
-                      className="rounded-lg border px-3 py-1.5 text-sm font-bold transition"
+                      className={`ff-btn-chip rounded-lg border px-3 py-1.5 text-sm font-bold ${
+                        active ? 'ff-tone-cyan' : 'ff-tone-neutral'
+                      }`}
                       style={
                         active
                           ? {
@@ -1390,7 +1418,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <button
                 type="button"
                 onClick={() => void startSession(drillConfig)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
+                className="ff-btn-cta ff-btn-cta-accent ff-tone-accent inline-flex items-center gap-2 px-7 py-3 text-base font-bold shadow-sm"
               >
                 <Play className="h-4 w-4 fill-current" /> 开始训练
               </button>
@@ -1442,21 +1470,21 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
           <button
             type="button"
             onClick={() => void startSession(activeConfig)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--accent-hover)]"
+            className="ff-btn-cta ff-btn-cta-accent ff-tone-accent inline-flex items-center gap-1.5 px-6 py-2.5 text-sm font-bold"
           >
             <RotateCcw className="h-4 w-4" /> 再来一轮
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('analytics')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           >
             <BarChart3 className="h-4 w-4" /> 查看热力图
           </button>
           <button
             type="button"
             onClick={() => setPhase('setup')}
-            className="rounded-xl border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
+            className="ff-btn-tactile ff-tone-neutral rounded-xl border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
           >
             返回配置
           </button>
@@ -1530,7 +1558,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     key={opt.id}
                     type="button"
                     onClick={() => handleChangeCorrectDwell(opt.id)}
-                    className={`rounded-md px-2 py-1 font-bold transition ${
+                    className={`ff-btn-chip ff-tone-accent rounded-md border border-transparent px-2 py-1 font-bold ${
                       correctDwell === opt.id
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1543,7 +1571,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <button
                 type="button"
                 onClick={() => setHintLevel((lv) => (lv === 0 ? 1 : lv === 1 ? 2 : 0))}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] sm:px-3 sm:py-1.5 sm:text-sm"
+                className="ff-btn-tactile ff-tone-neutral rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] sm:px-3 sm:py-1.5 sm:text-sm"
               >
                 {hintLevel === 0 ? '提示 (1/2)' : hintLevel === 1 ? '进一步提示 (2/2)' : '隐藏提示'}
               </button>
@@ -1551,7 +1579,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                 <button
                   type="button"
                   onClick={() => setShowInlineTheory((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
+                  className={`ff-btn-tactile inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm ${
+                    showInlineTheory ? 'ff-tone-cyan' : 'ff-tone-neutral'
+                  }`}
                   style={
                     showInlineTheory
                       ? {
@@ -1572,7 +1602,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <button
                 type="button"
                 onClick={() => handleQuestionResolved(false, question, true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-3 sm:py-1.5 sm:text-sm"
+                className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:px-3 sm:py-1.5 sm:text-sm"
               >
                 <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> 跳过/看答案
               </button>
@@ -1588,7 +1618,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     activeConfig,
                   )
                 }
-                className="rounded-lg border px-2.5 py-1 text-xs font-semibold sm:px-3 sm:py-1.5 sm:text-sm"
+                className="ff-btn-tactile ff-tone-rose rounded-lg border px-2.5 py-1 text-xs font-semibold sm:px-3 sm:py-1.5 sm:text-sm"
                 style={{
                   backgroundColor: 'var(--tone-rose-bg)',
                   borderColor: 'var(--tone-rose-border)',
@@ -1663,14 +1693,14 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                     type="button"
                     onClick={handleReplayAnswer}
                     aria-label="重听答案"
-                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-[var(--text-primary)]"
+                    className="ff-btn-icon rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-[var(--text-primary)]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={handleManualAdvance}
-                    className="rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-xs font-bold text-white"
+                    className="ff-btn-cta ff-btn-cta-accent ff-tone-accent px-3 py-1 text-xs font-bold"
                   >
                     下一题
                   </button>
@@ -1840,14 +1870,14 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <button
                 type="button"
                 onClick={handleReplayAnswer}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
               >
                 <Volume2 className="h-4 w-4" /> 重听答案
               </button>
               <button
                 type="button"
                 onClick={handleManualAdvance}
-                className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--accent-hover)]"
+                className="ff-btn-cta ff-btn-cta-accent ff-tone-accent px-4.5 py-2 text-sm font-bold"
               >
                 下一题 (Enter)
               </button>
@@ -1868,14 +1898,14 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <button
                 type="button"
                 onClick={handleReplayAnswer}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
               >
                 <Volume2 className="h-4 w-4" /> 重听答案
               </button>
               <button
                 type="button"
                 onClick={handleManualAdvance}
-                className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--accent-hover)]"
+                className="ff-btn-cta ff-btn-cta-accent ff-tone-accent px-4.5 py-2 text-sm font-bold"
               >
                 下一题{tier !== 'advanced' ? ' (Enter)' : ''}
               </button>
@@ -1949,7 +1979,9 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                   type="button"
                   disabled={feedbackState !== 'idle'}
                   onClick={() => handlePitchClassGuess(r.pitchClass)}
-                  className="rounded-xl border py-2.5 text-sm font-extrabold transition disabled:opacity-55 sm:py-3.5 sm:text-base"
+                  className={`ff-btn-chip rounded-xl border py-2.5 text-sm font-extrabold disabled:opacity-55 sm:py-3.5 sm:text-base ${
+                    isExpected ? 'ff-tone-emerald' : 'ff-tone-neutral'
+                  }`}
                   style={
                     isExpected
                       ? {
@@ -1990,7 +2022,7 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
               <button
                 type="button"
                 onClick={() => handleQuestionResolved(false, question, true)}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]"
+                className="ff-btn-tactile ff-tone-neutral rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]"
               >
                 看答案
               </button>
@@ -2000,14 +2032,14 @@ export function PracticeView({ registerMicListener, ensureMicStarted }: Practice
                   type="button"
                   onClick={handleReplayAnswer}
                   aria-label="重听答案"
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
+                  className="ff-btn-icon rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-primary)]"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={handleManualAdvance}
-                  className="rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-xs font-bold text-white"
+                  className="ff-btn-cta ff-btn-cta-accent ff-tone-accent px-3 py-1 text-xs font-bold"
                 >
                   下一题
                 </button>

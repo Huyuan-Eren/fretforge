@@ -13,13 +13,15 @@ export function useCardCollapsed(
 ) {
   const focusMode = useAppStore((s) => s.focusMode);
   const focusOverrides = useAppStore((s) => s.focusOverrides);
+  const tourExpandedCards = useAppStore((s) => s.tourExpandedCards);
   const collapsedCards = useAppStore((s) => s.settings.collapsedCards);
   const setCardCollapsed = useAppStore((s) => s.setCardCollapsed);
 
   const persisted = collapsedCards[cardId];
   const normalCollapsed = persisted !== undefined ? persisted : defaultCollapsed;
-  const collapsed =
-    focusMode && collapseInFocus
+  const collapsed = tourExpandedCards[cardId]
+    ? false
+    : focusMode && collapseInFocus
       ? focusOverrides[cardId] !== undefined
         ? focusOverrides[cardId]
         : true
@@ -53,7 +55,7 @@ export function CardCollapseButton({
       type="button"
       onClick={onToggle}
       aria-expanded={!collapsed}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] ${className}`}
+      className={`ff-btn-icon inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] ${className}`}
     >
       <span>{collapsed ? labelCollapsed : labelExpanded}</span>
       {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}

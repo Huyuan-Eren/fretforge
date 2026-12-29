@@ -38,6 +38,8 @@ import type { PitchDetectionResult } from '../core/audio/yinPitch';
 
 export type AppTab = 'explore' | 'practice' | 'analytics';
 
+export type PracticePhase = 'setup' | 'active' | 'summary';
+
 export type ExploreLabelMode = 'note' | 'jianpu' | 'degree' | 'note-jianpu' | 'both';
 
 export interface ExploreState {
@@ -90,6 +92,14 @@ interface AppStoreState {
   focusMode: boolean;
   focusOverrides: Record<string, boolean>;
   focusRestoreSnapshot: { headerCollapsed: boolean; dockCollapsed: boolean } | null;
+  practicePhase: PracticePhase;
+  activeTourPage: AppTab | null;
+  tourExpandedCards: Record<string, true>;
+  tourRestoreSnapshot: {
+    focusMode: boolean;
+    headerCollapsed: boolean;
+    dockCollapsed: boolean;
+  } | null;
   orientationHint: string | null;
 
   hydrate: () => Promise<void>;
@@ -116,6 +126,11 @@ interface AppStoreState {
   setHeaderCollapsed: (collapsed: boolean) => void;
   setDockCollapsed: (collapsed: boolean) => void;
   setFocusMode: (enabled: boolean) => void;
+  setPracticePhase: (phase: PracticePhase) => void;
+  startTour: (page: AppTab) => void;
+  setTourExpandedCards: (cardIds: readonly string[]) => void;
+  finishTour: (markCompleted?: boolean) => void;
+  resetAllTours: () => void;
   setOrientationHint: (msg: string | null) => void;
 }
 
@@ -156,6 +171,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   focusMode: false,
   focusOverrides: {},
   focusRestoreSnapshot: null,
+  practicePhase: 'setup',
+  activeTourPage: null,
+  tourExpandedCards: {},
+  tourRestoreSnapshot: null,
   orientationHint: null,
 
   hydrate: async () => {
@@ -177,7 +196,18 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     });
   },
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
+  setActiveTab: (tab) =>
+    set((state) => {
+      if (state.activeTourPage && state.activeTourPage !== tab) {
+        return {
+          activeTab: tab,
+          activeTourPage: null,
+          tourExpandedCards: {},
+          tourRestoreSnapshot: null,
+        };
+      }
+      return { activeTab: tab };
+    }),
 
   updateSettings: (patch) => {
     const next = { ...get().settings, ...patch };
@@ -339,6 +369,76 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         focusRestoreSnapshot: null,
       });
     }
+  },
+
+  setPracticePhase: (phase) => set({ practicePhase: phase }),
+
+  startTour: (page) => {
+    const state = get();
+    const snapshot =
+      state.tourRestoreSnapshot ?? {
+        focusMode: state.focusMode,
+        headerCollapsed: state.headerCollapsed,
+        dockCollapsed: state.dockCollapsed,
+      };
+    set({
+      focusMode: false,
+      focusOverrides: {},
+      focusRestoreSnapshot: null,
+      headerCollapsed: false,
+      dockCollapsed: false,
+      activeTourPage: page,
+      tourExpandedCards: {},
+      tourRestoreSnapshot: snapshot,
+    });
+  },
+
+  setTourExpandedCards: (cardIds) => {
+    const next: Record<string, true> = {};
+    for (const id of cardIds) {
+      next[id] = true;
+    }
+    set({ tourExpandedCards: next });
+  },
+
+  finishTour: (markCompleted = true) => {
+    const state = get();
+    const page = state.activeTourPage;
+    const snap = state.tourRestoreSnapshot;
+    if (markCompleted && page) {
+      get().updateSettings({
+        completedTours: {
+          ...get().settings.completedTours,
+          [page]: true,
+        },
+      });
+    }
+    if (snap?.focusMode) {
+      set({
+        activeTourPage: null,
+        tourExpandedCards: {},
+        tourRestoreSnapshot: null,
+      });
+      get().setFocusMode(true);
+      return;
+    }
+    set({
+      activeTourPage: null,
+      tourExpandedCards: {},
+      tourRestoreSnapshot: null,
+      headerCollapsed: snap?.headerCollapsed ?? false,
+      dockCollapsed: snap?.dockCollapsed ?? false,
+    });
+  },
+
+  resetAllTours: () => {
+    get().updateSettings({
+      completedTours: {
+        explore: false,
+        practice: false,
+        analytics: false,
+      },
+    });
   },
 
   setOrientationHint: (msg) => set({ orientationHint: msg }),

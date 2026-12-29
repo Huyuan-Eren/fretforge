@@ -14,9 +14,16 @@ import {
   Minimize2,
   Smartphone,
   X,
+  HelpCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { AudioControlDock } from './components/audio/AudioControlDock';
+import { GuidedTourOverlay } from './components/onboarding/GuidedTourOverlay';
 import { OnboardingModal } from './components/onboarding/OnboardingModal';
+import {
+  NavIndicatorGroup,
+  type NavIndicatorChangeMeta,
+} from './components/ui/NavIndicatorGroup';
 import { ExploreView } from './views/ExploreView';
 import { PracticeView } from './views/PracticeView';
 import { AnalyticsView } from './views/AnalyticsView';
@@ -35,7 +42,8 @@ import { MicPitchMonitor } from './core/audio/micInput';
 import type { StabilizedNoteEvent } from './core/audio/yinPitch';
 import { PROFICIENCY_LEVELS } from './core/music/proficiency';
 import { applyMobileOrientation } from './core/ui/orientation';
-import type { MobileOrientationMode } from './core/training/types';
+import { ThemeRevealController, applyThemeDomAttributes } from './core/ui/themeReveal';
+import type { ColorTheme, MobileOrientationMode } from './core/training/types';
 import { useAppStore, type AppTab } from './store/useAppStore';
 
 export function App() {
@@ -55,6 +63,10 @@ export function App() {
   const setFocusMode = useAppStore((s) => s.setFocusMode);
   const orientationHint = useAppStore((s) => s.orientationHint);
   const setOrientationHint = useAppStore((s) => s.setOrientationHint);
+  const practicePhase = useAppStore((s) => s.practicePhase);
+  const activeTourPage = useAppStore((s) => s.activeTourPage);
+  const startTour = useAppStore((s) => s.startTour);
+  const resetAllTours = useAppStore((s) => s.resetAllTours);
 
   const [prefsOpen, setPrefsOpen] = useState(false);
   const prefsRef = useRef<HTMLDivElement | null>(null);
@@ -68,9 +80,13 @@ export function App() {
 
   const micMonitorRef = useRef<MicPitchMonitor | null>(null);
   const micListenerRef = useRef<((ev: StabilizedNoteEvent) => void) | null>(null);
+  const themeRevealRef = useRef<ThemeRevealController | null>(null);
 
   if (!micMonitorRef.current) {
     micMonitorRef.current = new MicPitchMonitor();
+  }
+  if (!themeRevealRef.current) {
+    themeRevealRef.current = new ThemeRevealController();
   }
 
   const pushAudioNotice = useCallback(
@@ -103,18 +119,29 @@ export function App() {
       window.removeEventListener('pointerdown', markGesture, { capture: true });
       window.removeEventListener('keydown', markGesture, { capture: true });
       micMonitorRef.current?.stop();
+      themeRevealRef.current?.cleanup();
     };
   }, [hydrate]);
 
   // 同步双主题与字号倍率到根节点
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.colorTheme;
+    applyThemeDomAttributes(settings.colorTheme);
+    themeRevealRef.current?.syncExternalTheme(settings.colorTheme);
     document.documentElement.dataset.fontScale = settings.fontScale;
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', settings.colorTheme === 'light' ? '#F5F2EB' : '#121110');
-    }
   }, [settings.colorTheme, settings.fontScale]);
+
+  const handleSwitchTheme = useCallback(
+    (nextTheme: ColorTheme, meta?: NavIndicatorChangeMeta) => {
+      themeRevealRef.current?.switchTheme({
+        nextTheme,
+        currentTheme: settings.colorTheme,
+        event: meta?.event ?? null,
+        triggerElement: meta?.triggerElement ?? null,
+        onCommit: (theme) => updateSettings({ colorTheme: theme }),
+      });
+    },
+    [settings.colorTheme, updateSettings],
+  );
 
   // 点击外部或按 Esc 关闭偏好弹出层
   useEffect(() => {
@@ -417,6 +444,25 @@ export function App() {
     };
   }, []);
 
+  // 按页首次自动触发气泡引导（仅限完成旧弹窗的新用户，绝不打断训练答题态）
+  useEffect(() => {
+    if (!hydrated || !settings.hasCompletedOnboarding || activeTourPage) return;
+    if (settings.completedTours[activeTab]) return;
+    if (activeTab === 'practice' && practicePhase !== 'setup') return;
+    const timer = window.setTimeout(() => {
+      startTour(activeTab);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeTab,
+    activeTourPage,
+    hydrated,
+    practicePhase,
+    settings.completedTours,
+    settings.hasCompletedOnboarding,
+    startTour,
+  ]);
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* 顶栏收起态：右上角半透明随屏悬浮还原胶囊 */}
@@ -426,7 +472,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setFocusMode(false)}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] px-3 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md transition hover:opacity-95"
+              className="ff-btn-tactile ff-tone-accent inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] px-3 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md hover:opacity-95"
               style={{
                 backgroundColor: 'var(--accent-soft)',
                 color: 'var(--accent-text)',
@@ -440,7 +486,7 @@ export function App() {
             type="button"
             onClick={() => setHeaderCollapsed(false)}
             aria-label="展开顶栏"
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md transition hover:border-[var(--accent-border)]"
+            className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md hover:border-[var(--accent-border)]"
             style={{ backgroundColor: 'var(--bg-header)' }}
           >
             <ChevronDown className="h-3.5 w-3.5" />
@@ -465,7 +511,7 @@ export function App() {
             type="button"
             onClick={() => setOrientationHint(null)}
             aria-label="关闭方向提示"
-            className="shrink-0 rounded p-0.5 opacity-80 hover:opacity-100"
+            className="ff-btn-icon shrink-0 rounded p-0.5 opacity-80 hover:opacity-100"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -497,56 +543,57 @@ export function App() {
           </div>
 
           {/* 2. 主导航（手机端移至底部单行 Tab 栏） */}
-          <nav
-            className="hidden items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 sm:flex"
-            aria-label="主导航"
-          >
-            {(
-              [
-                { id: 'explore', label: '探索指板', shortLabel: '探索', icon: Compass },
-                { id: 'practice', label: '训练工坊', shortLabel: '训练', icon: Target },
-                { id: 'analytics', label: '热力图与设置', shortLabel: '热力图', icon: BarChart3 },
-              ] as const
-            ).map(({ id, label, shortLabel, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id as AppTab)}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-bold transition md:px-3.5 ${
-                  activeTab === id
-                    ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+          <nav className="hidden sm:block" aria-label="主导航" data-tour="desktop-nav">
+            <NavIndicatorGroup
+              ariaLabel="主导航"
+              value={activeTab}
+              onChange={(id) => setActiveTab(id)}
+              className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+              items={(
+                [
+                  { id: 'explore', label: '探索指板', shortLabel: '探索', icon: Compass },
+                  { id: 'practice', label: '训练工坊', shortLabel: '训练', icon: Target },
+                  { id: 'analytics', label: '热力图与设置', shortLabel: '热力图', icon: BarChart3 },
+                ] as const
+              ).map(({ id, label, shortLabel, icon: Icon }) => ({
+                id: id as AppTab,
+                content: (
+                  <>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="md:hidden">{shortLabel}</span>
+                    <span className="hidden md:inline">{label}</span>
+                  </>
+                ),
+              }))}
+              itemClassName={(isActive) =>
+                `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-bold transition md:px-3.5 ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="md:hidden">{shortLabel}</span>
-                <span className="hidden md:inline">{label}</span>
-              </button>
-            ))}
+                }`
+              }
+            />
           </nav>
 
           {/* 3. 三档能力快切 + 4. 偏好设置弹层 */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-            <div
+            <NavIndicatorGroup
+              ariaLabel="能力档位切换"
+              value={settings.proficiencyLevel}
+              onChange={(id) => setProficiencyLevel(id, true)}
               className="flex items-center gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-0.5 sm:p-1"
-              role="group"
-              aria-label="能力档位切换"
-            >
-              {PROFICIENCY_LEVELS.map((lvl) => (
-                <button
-                  key={lvl.id}
-                  type="button"
-                  onClick={() => setProficiencyLevel(lvl.id, true)}
-                  className={`whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 sm:text-[13px] ${
-                    settings.proficiencyLevel === lvl.id
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {lvl.shortLabel}
-                </button>
-              ))}
-            </div>
+              items={PROFICIENCY_LEVELS.map((lvl) => ({
+                id: lvl.id,
+                content: lvl.shortLabel,
+              }))}
+              itemClassName={(isActive) =>
+                `whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 sm:text-[13px] ${
+                  isActive
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            />
 
             <div className="relative" ref={prefsRef}>
               <button
@@ -554,10 +601,10 @@ export function App() {
                 onClick={() => setPrefsOpen((v) => !v)}
                 aria-expanded={prefsOpen}
                 aria-label="打开偏好设置"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm font-semibold transition sm:px-3 sm:py-2 ${
+                className={`ff-btn-tactile inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm font-semibold sm:px-3 sm:py-2 ${
                   prefsOpen
-                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                    ? 'ff-tone-accent border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'ff-tone-neutral border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <SlidersHorizontal className="h-4 w-4" />
@@ -579,7 +626,7 @@ export function App() {
                       <button
                         type="button"
                         onClick={() => setPrefsOpen(false)}
-                        className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:hidden"
+                        className="ff-btn-icon text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:hidden"
                       >
                         关闭
                       </button>
@@ -588,59 +635,73 @@ export function App() {
                   {/* 外观主题 */}
                   <div className="space-y-1.5">
                     <div className="text-[13px] font-semibold text-[var(--text-secondary)]">外观主题</div>
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-                      <button
-                        type="button"
-                        onClick={() => updateSettings({ colorTheme: 'dark' })}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
-                          settings.colorTheme === 'dark'
+                    <NavIndicatorGroup<ColorTheme>
+                      ariaLabel="外观主题"
+                      value={settings.colorTheme}
+                      onChange={(id, meta) => handleSwitchTheme(id, meta)}
+                      className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                      items={[
+                        {
+                          id: 'dark',
+                          content: (
+                            <>
+                              <Moon className="h-4 w-4" /> 暖黑琴房
+                            </>
+                          ),
+                        },
+                        {
+                          id: 'light',
+                          content: (
+                            <>
+                              <Sun className="h-4 w-4" /> 乐谱浅色
+                            </>
+                          ),
+                        },
+                      ]}
+                      itemClassName={(isActive) =>
+                        `inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
+                          isActive
                             ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <Moon className="h-4 w-4" /> 暖黑琴房
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateSettings({ colorTheme: 'light' })}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
-                          settings.colorTheme === 'light'
-                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <Sun className="h-4 w-4" /> 乐谱浅色
-                      </button>
-                    </div>
+                        }`
+                      }
+                    />
                   </div>
 
                   {/* 阅读字号 */}
                   <div className="space-y-1.5">
                     <div className="text-[13px] font-semibold text-[var(--text-secondary)]">阅读字号</div>
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-                      <button
-                        type="button"
-                        onClick={() => updateSettings({ fontScale: 'standard' })}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
-                          settings.fontScale === 'standard'
+                    <NavIndicatorGroup<'standard' | 'large'>
+                      ariaLabel="阅读字号"
+                      value={settings.fontScale}
+                      onChange={(id) => updateSettings({ fontScale: id })}
+                      className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                      items={[
+                        {
+                          id: 'standard',
+                          content: (
+                            <>
+                              <Type className="h-3.5 w-3.5" /> 标准
+                            </>
+                          ),
+                        },
+                        {
+                          id: 'large',
+                          content: (
+                            <>
+                              <Type className="h-4 w-4" /> 持琴大字
+                            </>
+                          ),
+                        },
+                      ]}
+                      itemClassName={(isActive) =>
+                        `inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
+                          isActive
                             ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <Type className="h-3.5 w-3.5" /> 标准
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateSettings({ fontScale: 'large' })}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold transition ${
-                          settings.fontScale === 'large'
-                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <Type className="h-4 w-4" /> 持琴大字
-                      </button>
-                    </div>
+                        }`
+                      }
+                    />
                   </div>
 
                   {/* 调弦 */}
@@ -699,7 +760,7 @@ export function App() {
                             woodTheme: settings.woodTheme === 'rosewood' ? 'maple' : 'rosewood',
                           })
                         }
-                        className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                        className="ff-btn-tactile ff-tone-neutral h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                       >
                         {settings.woodTheme === 'rosewood' ? '玫瑰木' : '枫木'}
                       </button>
@@ -711,10 +772,10 @@ export function App() {
                     type="button"
                     onClick={() => updateSettings({ leftHanded: !settings.leftHanded })}
                     aria-label="切换左手镜像"
-                    className={`flex h-10 w-full items-center justify-between rounded-xl border px-3 text-sm font-semibold transition ${
+                    className={`ff-btn-tactile flex h-10 w-full items-center justify-between rounded-xl border px-3 text-sm font-semibold ${
                       settings.leftHanded
-                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                        ? 'ff-tone-accent border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'ff-tone-neutral border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2">
@@ -728,31 +789,47 @@ export function App() {
                     <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
                       <Smartphone className="h-3.5 w-3.5" /> 移动端屏幕方向
                     </div>
-                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-                      {(
-                        [
-                          { id: 'auto', label: '自动' },
-                          { id: 'portrait', label: '竖屏' },
-                          { id: 'landscape', label: '横屏' },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => void handleSelectOrientation(opt.id)}
-                          className={`rounded-lg py-1.5 text-xs font-bold transition ${
-                            settings.mobileOrientation === opt.id
-                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                    <NavIndicatorGroup<MobileOrientationMode>
+                      ariaLabel="移动端屏幕方向"
+                      value={settings.mobileOrientation}
+                      onChange={(id) => void handleSelectOrientation(id)}
+                      className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+                      items={[
+                        { id: 'auto', content: '自动' },
+                        { id: 'portrait', content: '竖屏' },
+                        { id: 'landscape', content: '横屏' },
+                      ]}
+                      itemClassName={(isActive) =>
+                        `rounded-lg py-1.5 text-xs font-bold transition ${
+                          isActive
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`
+                      }
+                    />
                     <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
                       Android 支持全屏锁横屏；iOS 可配合指板上方「90°横屏」浮层使用。
                     </p>
+                  </div>
+
+                  {/* 新手引导重置 */}
+                  <div className="border-t border-[var(--border-subtle)] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetAllTours();
+                        setPrefsOpen(false);
+                        if (activeTab === 'practice' && practicePhase !== 'setup') {
+                          setOrientationHint('已重置全部新手引导，返回配置页或切换页面后自动显示');
+                          return;
+                        }
+                        startTour(activeTab);
+                      }}
+                      className="ff-btn-tactile ff-tone-neutral flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent-border)]"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>重置全部新手引导</span>
+                    </button>
                   </div>
                   </div>
                 </>
@@ -761,10 +838,26 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => {
+                if (activeTab === 'practice' && practicePhase !== 'setup') {
+                  setOrientationHint('请先返回训练配置页查看训练工坊引导');
+                  return;
+                }
+                startTour(activeTab);
+              }}
+              title="查看当前页新手引导"
+              aria-label="查看当前页新手引导"
+              className="ff-btn-icon inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] sm:p-2"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setFocusMode(true)}
               title="专注指板（一键收起顶底栏与周边卡片）"
               aria-label="进入专注指板模式"
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] sm:px-2.5 sm:py-2"
+              className="ff-btn-tactile ff-tone-accent inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] sm:px-2.5 sm:py-2"
             >
               <Maximize2 className="h-4 w-4" />
               <span className="hidden xl:inline">专注</span>
@@ -775,7 +868,7 @@ export function App() {
               onClick={() => setHeaderCollapsed(true)}
               title="收起顶栏"
               aria-label="收起顶栏"
-              className="inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:p-2"
+              className="ff-btn-icon inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:p-2"
             >
               <ChevronUp className="h-4 w-4" />
             </button>
@@ -816,6 +909,9 @@ export function App() {
           onDismiss={() => setProficiencyLevel('beginner', true)}
         />
       )}
+
+      {/* 分页面聚光灯气泡新手引导 */}
+      <GuidedTourOverlay />
     </div>
   );
 }

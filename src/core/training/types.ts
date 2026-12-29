@@ -131,6 +131,18 @@ export type FontScale = 'standard' | 'large';
 
 export type MobileOrientationMode = 'auto' | 'portrait' | 'landscape';
 
+export interface CompletedTours {
+  explore: boolean;
+  practice: boolean;
+  analytics: boolean;
+}
+
+export const DEFAULT_COMPLETED_TOURS: CompletedTours = {
+  explore: false,
+  practice: false,
+  analytics: false,
+};
+
 export interface AppSettings {
   fretCount: 12 | 15 | 24;
   leftHanded: boolean;
@@ -143,6 +155,7 @@ export interface AppSettings {
   beatsPerBar: 3 | 4 | 6;
   proficiencyLevel: ProficiencyLevel;
   hasCompletedOnboarding: boolean;
+  completedTours: CompletedTours;
   colorTheme: ColorTheme;
   fontScale: FontScale;
   autoSwitchNewMic: boolean;
@@ -174,6 +187,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   beatsPerBar: 4,
   proficiencyLevel: 'beginner',
   hasCompletedOnboarding: false,
+  completedTours: { ...DEFAULT_COMPLETED_TOURS },
   colorTheme: 'dark',
   fontScale: 'standard',
   autoSwitchNewMic: true,

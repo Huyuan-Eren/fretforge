@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
-import { Download, Upload, Trash2, Plus, Volume2, Zap, History } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Upload, Plus, Volume2, Zap, History } from 'lucide-react';
 import { FretboardSVG, type FretboardCellHeat } from '../components/fretboard/FretboardSVG';
 import { RotatedFretboardModal } from '../components/fretboard/RotatedFretboardModal';
 import { CardCollapseButton, useCardCollapsed } from '../components/ui/CollapsibleCard';
+import { HoldToDeleteButton } from '../components/ui/HoldToDeleteButton';
+import { NavIndicatorGroup } from '../components/ui/NavIndicatorGroup';
 import { applyMobileOrientation } from '../core/ui/orientation';
 import { formatMidiNoteName } from '../core/music/notes';
 import { createCustomTuning, getTuningSummary } from '../core/music/tunings';
@@ -41,8 +43,30 @@ export function AnalyticsView() {
   const [heatMode, setHeatMode] = useState<HeatMode>('accuracy');
   const [selectedCell, setSelectedCell] = useState<{ stringIndex: StringIndex; fret: number } | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
+  const resetDoneTimerRef = useRef<number | null>(null);
   const [rotatedOpen, setRotatedOpen] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (resetDoneTimerRef.current !== null) {
+        window.clearTimeout(resetDoneTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleConfirmReset = () => {
+    void resetPracticeData();
+    setResetDone(true);
+    setBackupMessage('已清空全部训练记录。');
+    if (resetDoneTimerRef.current !== null) {
+      window.clearTimeout(resetDoneTimerRef.current);
+    }
+    resetDoneTimerRef.current = window.setTimeout(() => {
+      setResetDone(false);
+      resetDoneTimerRef.current = null;
+    }, 2400);
+  };
 
   const beginnerTipCard = useCardCollapsed('analytics-beginner-tip', false, true);
   const heatmapCard = useCardCollapsed('analytics-heatmap', false, false);
@@ -176,7 +200,10 @@ export function AnalyticsView() {
       )}
 
       {/* 全指板热力图 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+      <section
+        data-tour="analytics-heatmap"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-[var(--text-primary)]">全指板薄弱热力图</h2>
@@ -189,35 +216,28 @@ export function AnalyticsView() {
           <div className="flex flex-wrap items-center gap-2">
             {!heatmapCard.collapsed && (
             <>
-            <div className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 text-sm">
-              <button
-                type="button"
-                onClick={() => setHeatMode('accuracy')}
-                className={`rounded-lg px-3 py-1 font-bold transition ${
-                  heatMode === 'accuracy'
-                    ? 'bg-[var(--accent-primary)] text-white'
+            <NavIndicatorGroup<HeatMode>
+              ariaLabel="热力图视图切换"
+              value={heatMode}
+              onChange={(id) => setHeatMode(id)}
+              className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 text-sm"
+              items={[
+                { id: 'accuracy', content: '正确率视图' },
+                { id: 'speed', content: '反应耗时视图' },
+              ]}
+              itemClassName={(isActive) =>
+                `rounded-lg px-3 py-1 font-bold transition ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                正确率视图
-              </button>
-              <button
-                type="button"
-                onClick={() => setHeatMode('speed')}
-                className={`rounded-lg px-3 py-1 font-bold transition ${
-                  heatMode === 'speed'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                反应耗时视图
-              </button>
-            </div>
+                }`
+              }
+            />
             {weakCells.length > 0 && (
               <button
                 type="button"
                 onClick={handleTargetWeakCells}
-                className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition hover:opacity-90"
+                className="ff-btn-cta ff-tone-rose inline-flex items-center gap-1.5 border px-4 py-2 text-sm font-bold hover:opacity-95"
                 style={{
                   backgroundColor: 'var(--tone-rose-bg)',
                   borderColor: 'var(--tone-rose-border)',
@@ -269,7 +289,10 @@ export function AnalyticsView() {
       </section>
 
       {/* 12 音程掌握度矩阵 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+      <section
+        data-tour="analytics-intervals"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5"
+      >
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[var(--text-primary)]">12 音程掌握度矩阵</h3>
           <CardCollapseButton
@@ -318,7 +341,10 @@ export function AnalyticsView() {
 
       {/* 近期训练记录 & 自定义调弦编辑器 */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+        <section
+          data-tour="analytics-sessions"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5"
+        >
           <div className="flex items-center justify-between gap-2">
             <h3 className="inline-flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
               <History className="h-4.5 w-4.5" style={{ color: 'var(--tone-cyan-text)' }} /> 最近训练记录
@@ -378,7 +404,10 @@ export function AnalyticsView() {
         </section>
 
         {/* 自定义调弦编辑器 */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+        <section
+          data-tour="analytics-tuning"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5"
+        >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[var(--text-primary)]">
               自定义调弦预设编辑器
@@ -426,7 +455,7 @@ export function AnalyticsView() {
                             setDraftMidis(next);
                             void playPluckedNote(next[sIdx]);
                           }}
-                          className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-sm font-bold text-[var(--text-primary)] hover:opacity-85"
+                          className="ff-btn-icon rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-sm font-bold text-[var(--text-primary)] hover:opacity-85"
                         >
                           -
                         </button>
@@ -434,7 +463,7 @@ export function AnalyticsView() {
                           type="button"
                           onClick={() => void playPluckedNote(midi)}
                           aria-label={`试听${sIdx + 1}弦`}
-                          className="rounded-md bg-[var(--bg-elevated)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          className="ff-btn-icon rounded-md bg-[var(--bg-elevated)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         >
                           <Volume2 className="h-3.5 w-3.5" />
                         </button>
@@ -453,7 +482,7 @@ export function AnalyticsView() {
                             setDraftMidis(next);
                             void playPluckedNote(next[sIdx]);
                           }}
-                          className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-sm font-bold text-[var(--text-primary)] hover:opacity-85"
+                          className="ff-btn-icon rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-sm font-bold text-[var(--text-primary)] hover:opacity-85"
                         >
                           +
                         </button>
@@ -474,7 +503,7 @@ export function AnalyticsView() {
                 <button
                   type="button"
                   onClick={handleSaveCustomTuning}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--accent-hover)]"
+                  className="ff-btn-cta ff-btn-cta-accent ff-tone-accent inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-sm font-bold"
                 >
                   <Plus className="h-4 w-4" /> 保存预设
                 </button>
@@ -485,22 +514,25 @@ export function AnalyticsView() {
                   {customTunings.map((ct) => (
                     <div
                       key={ct.id}
-                      className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2 text-sm"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2 text-sm"
                     >
-                      <span>
+                      <span className="min-w-0 flex-1 truncate">
                         <strong className="text-[var(--text-primary)]">{ct.name}</strong>
                         <span className="ml-2 font-mono text-[13px] text-[var(--text-muted)]">
                           {getTuningSummary(ct)}
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => removeCustomTuning(ct.id)}
-                        className="text-[13px] font-semibold hover:underline"
-                        style={{ color: 'var(--tone-rose-text)' }}
-                      >
-                        删除
-                      </button>
+                      <HoldToDeleteButton
+                        size="compact"
+                        holdMs={1000}
+                        label="删除"
+                        deletedLabel="已删除"
+                        ariaLabel={`删除自定义调弦「${ct.name}」，按住 1.0 秒确认`}
+                        onConfirm={() => {
+                          removeCustomTuning(ct.id);
+                          setBackupMessage(`已删除自定义调弦「${ct.name}」。`);
+                        }}
+                      />
                     </div>
                   ))}
                 </div>
@@ -511,7 +543,10 @@ export function AnalyticsView() {
       </div>
 
       {/* 本地数据备份与恢复 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5">
+      <section
+        data-tour="analytics-backup"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-5"
+      >
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[var(--text-primary)]">本地数据备份与重置</h3>
           <CardCollapseButton collapsed={backupCard.collapsed} onToggle={backupCard.toggle} />
@@ -526,14 +561,14 @@ export function AnalyticsView() {
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+              className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
             >
               <Download className="h-4 w-4" /> 导出 JSON 备份
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+              className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
             >
               <Upload className="h-4 w-4" /> 导入恢复
             </button>
@@ -544,41 +579,20 @@ export function AnalyticsView() {
               className="hidden"
               onChange={(e) => void handleImportFile(e.target.files?.[0])}
             />
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold"
-                style={{
-                  backgroundColor: 'var(--tone-rose-bg)',
-                  borderColor: 'var(--tone-rose-border)',
-                  color: 'var(--tone-rose-text)',
-                }}
-              >
-                <Trash2 className="h-4 w-4" /> 清空记录
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void resetPracticeData();
-                    setConfirmReset(false);
-                    setBackupMessage('已清空全部训练记录。');
-                  }}
-                  className="rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-bold text-white"
-                >
-                  确认清空
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-sm font-semibold text-[var(--text-secondary)]"
-                >
-                  取消
-                </button>
-              </div>
-            )}
+            <HoldToDeleteButton
+              size="default"
+              holdMs={1500}
+              label="按住清空记录"
+              deletedLabel="已清空"
+              ariaLabel="清空全部训练记录，按住 1.5 秒确认"
+              messages={{
+                holding: '正在按住清空训练记录，松开即可取消',
+                cancelled: '已取消清空训练记录',
+                deleted: '已清空全部训练记录',
+              }}
+              deleted={resetDone}
+              onConfirm={handleConfirmReset}
+            />
           </div>
         </div>
         {backupMessage && (

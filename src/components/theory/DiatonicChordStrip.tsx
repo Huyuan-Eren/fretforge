@@ -1,5 +1,6 @@
 import { Play, Square, Sparkles } from 'lucide-react';
 import { CardCollapseButton, useCardCollapsed } from '../ui/CollapsibleCard';
+import { NavIndicatorGroup } from '../ui/NavIndicatorGroup';
 import { ConceptBadge } from './TheoryGuideCard';
 import { isTierUnlocked } from '../../core/music/proficiency';
 import type {
@@ -73,7 +74,10 @@ export function DiatonicChordStrip({
     visiblePresets.find((p) => p.id === selectedPresetId) ?? visiblePresets[0] ?? null;
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4">
+    <section
+      data-tour="explore-diatonic"
+      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4"
+    >
       {/* 顶栏：标题、母调映射提示、三/七切换、进行轮播控制与收起 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -129,27 +133,23 @@ export function DiatonicChordStrip({
 
         <div className="flex flex-wrap items-center gap-2">
           {!collapsed && tier !== 'beginner' && (
-            <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1">
-              {(
-                [
-                  { id: 'triad', label: '三和弦' },
-                  { id: 'seventh', label: '七和弦' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => onChangeChordMode(m.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
-                    chordMode === m.id
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <NavIndicatorGroup<DiatonicChordMode>
+              ariaLabel="和弦类型切换"
+              value={chordMode}
+              onChange={(id) => onChangeChordMode(id)}
+              className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+              items={[
+                { id: 'triad', content: '三和弦' },
+                { id: 'seventh', content: '七和弦' },
+              ]}
+              itemClassName={(isActive) =>
+                `rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${
+                  isActive
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            />
           )}
 
           {!collapsed && visiblePresets.length > 0 && (
@@ -167,27 +167,30 @@ export function DiatonicChordStrip({
                 ))}
               </select>
 
-              <div className="flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
-                {([2, 4] as const).map((beats) => (
-                  <button
-                    key={beats}
-                    type="button"
-                    onClick={() => onChangeBeatsPerChord(beats)}
-                    className={`rounded-md px-2 py-0.5 text-[12px] font-bold tabular-nums transition ${
-                      beatsPerChord === beats
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {beats}拍
-                  </button>
-                ))}
-              </div>
+              <NavIndicatorGroup<'2' | '4'>
+                ariaLabel="每和弦拍数"
+                value={String(beatsPerChord) as '2' | '4'}
+                onChange={(id) => onChangeBeatsPerChord(Number(id) as 2 | 4)}
+                className="flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+                items={[
+                  { id: '2', content: '2拍' },
+                  { id: '4', content: '4拍' },
+                ]}
+                itemClassName={(isActive) =>
+                  `rounded-md px-2 py-0.5 text-[12px] font-bold tabular-nums transition ${
+                    isActive
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`
+                }
+              />
 
               <button
                 type="button"
                 onClick={onTogglePlayProgression}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-bold tabular-nums transition"
+                className={`ff-btn-tactile inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-bold tabular-nums ${
+                  isPlayingProgression ? 'ff-tone-rose' : 'ff-tone-accent'
+                }`}
                 style={
                   isPlayingProgression
                     ? {
@@ -270,7 +273,7 @@ export function DiatonicChordStrip({
               type="button"
               onClick={() => onSelectDegree(entry.degreeIndex)}
               aria-pressed={isActive}
-              className={`group flex min-w-[6.75rem] shrink-0 snap-start flex-col justify-between rounded-xl border p-2.5 text-left transition sm:min-w-0 ${
+              className={`ff-btn-card group flex min-w-[6.75rem] shrink-0 snap-start flex-col justify-between rounded-xl border p-2.5 text-left sm:min-w-0 ${
                 isActive
                   ? 'ring-2 ring-[var(--accent-primary)]/40'
                   : isBeginnerMuted

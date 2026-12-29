@@ -21,6 +21,7 @@ import type {
 } from '../../core/music/types';
 import { playArpeggio, playChordStrum } from '../../core/audio/karplusStrong';
 import { useCardCollapsed } from '../ui/CollapsibleCard';
+import { NavIndicatorGroup } from '../ui/NavIndicatorGroup';
 
 export interface TheoryGuideCardProps {
   mode: 'chord' | 'scale';
@@ -140,6 +141,7 @@ export function TheoryGuideCard({
 
   return (
     <section
+      data-tour={compact ? undefined : 'explore-theory'}
       className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] ${
         compact ? 'p-3 sm:p-4' : 'p-3.5 sm:p-5'
       } shadow-sm`}
@@ -182,30 +184,23 @@ export function TheoryGuideCard({
         </button>
 
         {showModeToggle && onModeChange && (
-          <div className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 text-[13px]">
-            <button
-              type="button"
-              onClick={() => onModeChange('chord')}
-              className={`rounded-lg px-3 py-1 font-bold transition ${
-                mode === 'chord'
+          <NavIndicatorGroup<'chord' | 'scale'>
+            ariaLabel="乐理速解卡片切换"
+            value={mode}
+            onChange={(id) => onModeChange(id)}
+            className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1 text-[13px]"
+            items={[
+              { id: 'chord', content: '和弦卡' },
+              { id: 'scale', content: '音阶卡' },
+            ]}
+            itemClassName={(isActive) =>
+              `rounded-lg px-3 py-1 font-bold transition ${
+                isActive
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              和弦卡
-            </button>
-            <button
-              type="button"
-              onClick={() => onModeChange('scale')}
-              className={`rounded-lg px-3 py-1 font-bold transition ${
-                mode === 'scale'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border-strong)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              音阶卡
-            </button>
-          </div>
+              }`
+            }
+          />
         )}
       </div>
 
@@ -329,7 +324,7 @@ export function TheoryGuideCard({
                         <button
                           type="button"
                           onClick={() => onSelectChord?.(comparedChordId)}
-                          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-bold transition hover:opacity-90"
+                          className="ff-btn-tactile ff-tone-emerald inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-bold hover:opacity-90"
                           style={{
                             backgroundColor: 'var(--tone-emerald-bg)',
                             borderColor: 'var(--tone-emerald-border)',
@@ -352,7 +347,13 @@ export function TheoryGuideCard({
                           key={cid}
                           type="button"
                           onClick={() => playChordById(cid)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
+                          className={`ff-btn-chip inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold ${
+                            isCompared
+                              ? 'ff-tone-cyan'
+                              : isCurrent
+                                ? 'ff-tone-accent'
+                                : 'ff-tone-neutral'
+                          }`}
                           style={
                             isCompared
                               ? {
@@ -483,7 +484,7 @@ export function TheoryGuideCard({
                       <button
                         type="button"
                         onClick={() => onSelectScale(comparedScaleId)}
-                        className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-bold transition hover:opacity-90"
+                        className="ff-btn-tactile ff-tone-accent inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-bold hover:opacity-90"
                         style={{
                           backgroundColor: 'var(--accent-soft)',
                           borderColor: 'var(--accent-border)',
@@ -504,7 +505,13 @@ export function TheoryGuideCard({
                           key={sid}
                           type="button"
                           onClick={() => playScaleById(sid)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
+                          className={`ff-btn-chip inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold ${
+                            isCompared
+                              ? 'ff-tone-cyan'
+                              : isCurrent
+                                ? 'ff-tone-accent'
+                                : 'ff-tone-neutral'
+                          }`}
                           style={
                             isCompared
                               ? {
@@ -569,7 +576,7 @@ export function ConceptBadge({ conceptKey, label }: ConceptBadgeProps) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={`查看术语解释：${item.title}`}
-        className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[13px] font-medium transition hover:bg-[var(--bg-elevated)]"
+        className="ff-btn-icon inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[13px] font-medium hover:bg-[var(--bg-elevated)]"
         style={{ color: 'var(--tone-cyan-text)' }}
       >
         <HelpCircle className="h-3.5 w-3.5" />
@@ -584,7 +591,7 @@ export function ConceptBadge({ conceptKey, label }: ConceptBadgeProps) {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className="ff-btn-icon text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
               关闭
             </button>

@@ -103,7 +103,7 @@ export function RotatedFretboardModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-border)]"
+              className="ff-btn-tactile ff-tone-neutral inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-border)]"
             >
               <X className="h-3.5 w-3.5" />
               <span>退出横屏</span>

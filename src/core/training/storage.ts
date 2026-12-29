@@ -1,9 +1,11 @@
 import { isValidProficiencyLevel } from '../music/proficiency';
 import type { TuningPreset } from '../music/types';
 import {
+  DEFAULT_COMPLETED_TOURS,
   DEFAULT_SETTINGS,
   type AppSettings,
   type BackupPayload,
+  type CompletedTours,
   type MemoryItemStats,
   type SessionSummary,
 } from './types';
@@ -130,6 +132,19 @@ function normalizeLoadedSettings(
     merged.hasCompletedOnboarding = true;
   } else {
     merged.hasCompletedOnboarding = Boolean(raw?.hasCompletedOnboarding);
+  }
+
+  if (raw?.completedTours && typeof raw.completedTours === 'object' && !Array.isArray(raw.completedTours)) {
+    const ct = raw.completedTours as Partial<Record<keyof CompletedTours, unknown>>;
+    merged.completedTours = {
+      explore: typeof ct.explore === 'boolean' ? ct.explore : false,
+      practice: typeof ct.practice === 'boolean' ? ct.practice : false,
+      analytics: typeof ct.analytics === 'boolean' ? ct.analytics : false,
+    };
+  } else if (hasLegacyProgress || merged.hasCompletedOnboarding) {
+    merged.completedTours = { explore: true, practice: true, analytics: true };
+  } else {
+    merged.completedTours = { ...DEFAULT_COMPLETED_TOURS };
   }
   return merged;
 }
